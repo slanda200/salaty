@@ -314,7 +314,7 @@
 
       <!-- Filters -->
       <div class="filter-bar">
-        <input type="text" id="ord-search" placeholder="Jméno, telefon nebo e-mail…" oninput="renderOrdersTable()" />
+        <input type="text" id="ord-search" placeholder="Hledat: jméno, telefon, kategorie, status, položka…" oninput="renderOrdersTable()" />
         <button class="btn-action" onclick="openGroupsModal()">🏷 Spravovat kategorie</button>
         <button class="btn-action" onclick="openStatusesModal()">🔖 Spravovat statusy</button>
         <div class="col-toggle-wrap">
@@ -452,6 +452,7 @@
         <li><strong>🆕 Tlačítko Novinky</strong> — tyto novinky si kdykoli otevřeš tlačítkem „🆕 Novinky“ nahoře. U každé je datum, kdy přibyla.</li>
         <li><strong>✨ Nový vzhled na počítači</strong> — vlevo stránky (Objednávky, Historie kol, Produkty, Blokované IP, Koš) a pod nimi Vytisknout a Obnovit, nahoře lišta s ostatními tlačítky. Objednávky jsou v řádcích, kliknutím na řádek otevřeš detail a změníš status i kategorii jedním kliknutím. Sloupce si vybereš tlačítkem „⚙ Sloupce“. Na původní vzhled se vrátíš tlačítkem „🖥 Starý vzhled“, zpět tlačítkem „✨ Nový vzhled“.</li>
         <li><strong>📱 Nový vzhled na mobilu</strong> — objednávky jako kartičky, klepnutím se otevře detail (Zavolat, SMS, status, kategorie), dole lišta Objednávky · Kola · Produkty · Tisk · Více. Starý vzhled vrátíš v menu „Více“.</li>
+        <li><strong>🔎 Lepší hledání v objednávkách</strong> — hledání najde kromě jména, telefonu a e-mailu i kategorii, status, číslo objednávky (např. „#25“), položku nebo poznámku. Diakritika nevadí a jde kombinovat víc slov, např. „prace zaplaceno“.</li>
         <li><strong>💰 Ceny vždy aktuální</strong> — když v Produktech změníš cenu, propíše se i do objednávek aktuálního kola a admin ti řekne, kolika objednávek se to týká (rozdíl případně dorovnáš). Zákazníkům se v košíku vždy ukáže aktuální cena.</li>
         <li><strong>🔄 Kola objednávek</strong> — nad statistikami je tlačítko „Uzavřít kolo a začít nové“. Objednávky se přesunou do „📚 Historie kol“ (nic se nemaže) a začneš s prázdnou tabulkou i statistikami. Staré kolo si tam můžeš kdykoli otevřít, vytisknout stejně jako dřív, objednávky smazat nebo je vrátit do aktuálního kola.</li>
         <li><strong>📢 Oznámení na hlavní stránce</strong> — tlačítkem „📢 Oznámení“ napíšeš text (např. do kdy se objednává) a zaškrtneš „Zobrazovat“. Zákazníkům se ukáže v jemně červené liště pod horním panelem obchodu.</li>
@@ -883,7 +884,7 @@ function enterAdmin() {
 
 // ── WHAT'S NEW ──────────────────────────────────────────
 // Zvyš toto číslo při každé nové sadě novinek — modal se pak ukáže znovu všem adminům.
-const WHATSNEW_VERSION = "12";
+const WHATSNEW_VERSION = "13";
 
 function maybeShowWhatsNew() {
   const seen = localStorage.getItem("admin_whatsnew_seen");
@@ -1236,13 +1237,26 @@ function orderRowHTML(o) {
 }
 
 
+// Pro hledání bez ohledu na diakritiku a velikost písmen („opozdilci“ najde „Opožďilci“)
+function normSearch(s) {
+  return String(s || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+// Hledá ve jméně, telefonu, e-mailu, kategorii, statusu, čísle objednávky, položkách a poznámce.
+// Víc slov = musí sedět všechna („prace zaplaceno“ najde zaplacené objednávky z kategorie prace).
 function getFilteredOrders() {
-  const search = document.getElementById("ord-search").value.toLowerCase();
+  const words = normSearch(document.getElementById("ord-search").value).split(/\s+/).filter(Boolean);
+  if (!words.length) return allOrders;
   return allOrders.filter(o => {
-    const name = `${o.first_name} ${o.last_name}`.toLowerCase();
-    const phone = (o.phone || "").toLowerCase();
-    const email = (o.email || "").toLowerCase();
-    return !search || name.includes(search) || phone.includes(search) || email.includes(search);
+    const group = groupById(o.group_id);
+    const status = statusById(o.status_id);
+    const items = (Array.isArray(o.items) ? o.items : []).map(it => `${it.name} ${it.variant || ""}`).join(" ");
+    const text = normSearch([
+      o.first_name, o.last_name, o.phone, String(o.phone || "").replace(/\s+/g, ""), o.email,
+      group ? group.name : "bez kategorie", status ? status.name : "bez statusu",
+      o.order_number != null ? `#${o.order_number}` : "", items, o.note,
+    ].join(" "));
+    return words.every(w => text.includes(w));
   });
 }
 
