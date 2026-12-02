@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Saláty od Kašši – Admin</title>
   <link rel="stylesheet" href="style.css?v=7" />
-  <link rel="stylesheet" href="admin-mobile.css?v=3" />
+  <link rel="stylesheet" href="admin-mobile.css?v=4" />
   <style>
     /* ── TABS ── */
     .tabs { display:flex; border-bottom:2px solid var(--gray-200); background:#fff; padding:0 24px; }
@@ -448,6 +448,8 @@
     <div class="wn-list">
       <div class="wn-date">2. 12. 2026</div>
       <ul class="wn-items">
+        <li><strong>🖥 Úprava vzhledu na počítači</strong> — vrátila se horní lišta se všemi tlačítky (Vytisknout, Oznámení, Vypnout objednávky…), vlevo zůstaly jen stránky (Objednávky, Historie kol, Produkty, Blokované IP, Koš) a objednávky jsou zase přehledně v řádcích jako dřív. Kliknutím na řádek otevřeš detail, kde jde vše změnit. Řadit jde kliknutím na nadpis sloupce. Zpět na původní vzhled tlačítkem „🖥 Starý vzhled“.</li>
+        <li><strong>🏷 Kategorie jedním kliknutím</strong> — v detailu objednávky jsou kategorie zákazníka hned jako tlačítka, stejně jako statusy.</li>
         <li><strong>🆕 Tlačítko Novinky</strong> — tyto novinky si teď kdykoli otevřeš tlačítkem „🆕 Novinky“ nahoře v adminu. U každé je datum, kdy přibyla.</li>
         <li><strong>✨ Nový vzhled i na počítači</strong> — vlevo menu (Objednávky, Historie kol, Produkty, Blokované IP, Koš, Tisk, zapínání objednávek, oznámení…), objednávky jako přehledné kartičky a po kliknutí detail zprava. Funguje všechno stejně. Starý vzhled vrátíš v menu „Přepnout na starý vzhled“, zpět tlačítkem „✨ Nový vzhled“.</li>
         <li><strong>📱 Nový vzhled na mobilu</strong> — na telefonu je admin přehlednější: objednávky jako kartičky, klepnutím se otevře detail (Zavolat, SMS, status, kategorie), dole lišta Objednávky · Kola · Produkty · Tisk · Více. Všechno funguje stejně. Když se ti nebude líbit, v „Více“ je „Přepnout na starý vzhled“ (a zpět tlačítkem „✨ Nový vzhled“).</li>
@@ -872,7 +874,7 @@ function enterAdmin() {
 
 // ── WHAT'S NEW ──────────────────────────────────────────
 // Zvyš toto číslo při každé nové sadě novinek — modal se pak ukáže znovu všem adminům.
-const WHATSNEW_VERSION = "8";
+const WHATSNEW_VERSION = "9";
 
 function maybeShowWhatsNew() {
   const seen = localStorage.getItem("admin_whatsnew_seen");
@@ -2316,7 +2318,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <div id="print-area"></div>
 
 <!-- Nový mobilní vzhled (jen vzhled, funkce jsou výše). Starý vzhled jde přepnout v menu Více. -->
-<script src="admin-mobile.js?v=3"></script>
+<script src="admin-mobile.js?v=4"></script>
 
 </body>
 </html>
