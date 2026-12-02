@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Saláty od Kašši – Admin</title>
   <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="admin-mobile.css?v=1" />
   <style>
     /* ── TABS ── */
     .tabs { display:flex; border-bottom:2px solid var(--gray-200); background:#fff; padding:0 24px; }
@@ -438,6 +439,7 @@
     <button class="modal-close" onclick="closeWhatsNewModal()">✕</button>
     <h3>🆕 Novinky v adminu</h3>
     <ul style="margin:0 0 20px;padding-left:20px;display:flex;flex-direction:column;gap:12px;font-size:.92rem;line-height:1.5;color:var(--gray-800)">
+      <li><strong>📱 Nový vzhled na mobilu</strong> — na telefonu je admin přehlednější: objednávky jako kartičky, klepnutím se otevře detail (Zavolat, SMS, status, kategorie), dole lišta Objednávky · Kola · Produkty · Tisk · Více. Všechno funguje stejně. Když se ti nebude líbit, v „Více“ je „Přepnout na starý vzhled“ (a zpět tlačítkem „📱 Nový vzhled“). Na počítači se nic nemění.</li>
       <li><strong>🔄 Kola objednávek</strong> — nad statistikami je tlačítko „Uzavřít kolo a začít nové". Objednávky se přesunou do záložky „📚 Historie kol" (nic se nemaže) a začneš s prázdnou tabulkou i statistikami. Staré kolo si tam můžeš kdykoli otevřít, vytisknout úplně stejně jako dřív, objednávky smazat nebo je tlačítkem ↩ vrátit do aktuálního kola.</li>
       <li><strong>📢 Oznámení na hlavní stránce</strong> — nahoře v adminu je tlačítko „📢 Oznámení". Napíšeš text (např. do kdy se objednává) a zaškrtneš „Zobrazovat". Zákazníkům se ukáže v jemně červené liště přes celou šířku pod horním panelem obchodu.</li>
       <li><strong>Rekapitulace a historie pro zákazníky</strong> — po odeslání objednávky zákazník hned vidí číslo objednávky a tlačítko na rekapitulaci. V obchodě přibylo „📋 Moje objednávky" se seznamem objednávek z jeho prohlížeče (bez přihlašování).</li>
@@ -855,7 +857,7 @@ function enterAdmin() {
 
 // ── WHAT'S NEW ──────────────────────────────────────────
 // Zvyš toto číslo při každé nové sadě novinek — modal se pak ukáže znovu všem adminům.
-const WHATSNEW_VERSION = "5";
+const WHATSNEW_VERSION = "6";
 
 function maybeShowWhatsNew() {
   const seen = localStorage.getItem("admin_whatsnew_seen");
@@ -2291,6 +2293,9 @@ document.addEventListener("DOMContentLoaded", () => {
 </script>
 <!-- PRINT AREA — hidden on screen, only shown on print -->
 <div id="print-area"></div>
+
+<!-- Nový mobilní vzhled (jen vzhled, funkce jsou výše). Starý vzhled jde přepnout v menu Více. -->
+<script src="admin-mobile.js?v=1"></script>
 
 </body>
 </html>

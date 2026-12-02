@@ -1,0 +1,399 @@
+// ═══════════════════════════════════════════════════════════
+// Nový mobilní vzhled adminu (jako „nový vzhled" na Steamu — starý jde kdykoli vrátit).
+//
+// Jen VZHLED: všechna data i akce jdou přes stávající funkce v admin.html
+// (renderOrdersTable, assignStatus, assignGroup, deleteSingleOrder, returnToCurrent,
+// printOrders, toggleOrders, …). Tabulka se dál vykresluje, jen je v novém vzhledu schovaná
+// a místo ní se ze stejných dat kreslí kartičky.
+//
+// Zapnuto: úzká obrazovka (mobil) a admin si nevybral starý vzhled.
+// Volba se pamatuje v prohlížeči (localStorage "admin_layout" = "new" | "classic").
+// ═══════════════════════════════════════════════════════════
+(function () {
+  const LAYOUT_KEY = "admin_layout";
+  const narrowMQ = window.matchMedia("(max-width: 760px)");
+
+  function layoutChoice() { return localStorage.getItem(LAYOUT_KEY) === "classic" ? "classic" : "new"; }
+  function isNew() { return document.body.classList.contains("adm-new"); }
+
+  function applyLayout() {
+    const narrow = narrowMQ.matches;
+    const useNew = narrow && layoutChoice() === "new";
+    document.body.classList.toggle("adm-new", useNew);
+    document.body.classList.toggle("adm-classic-narrow", narrow && !useNew);
+    if (!useNew) closeSheet();
+    if (useNew) { renderPills(); renderOrderCards(); syncNav(); }
+  }
+
+  window.setAdminLayout = function (choice) {
+    localStorage.setItem(LAYOUT_KEY, choice);
+    applyLayout();
+    window.scrollTo(0, 0);
+  };
+
+  // ── Pomocné ─────────────────────────────────────────
+  const ICON = {
+    phone: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
+    sms: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    orders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>',
+    rounds: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>',
+    products: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>',
+    print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
+    refresh: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>',
+  };
+
+  function when(created) {
+    const d = new Date(created);
+    const t = d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+    const day = new Date(d); day.setHours(0, 0, 0, 0);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const diff = Math.round((today - day) / 86400000);
+    if (diff === 0) return `dnes ${t}`;
+    if (diff === 1) return `včera ${t}`;
+    return `${d.toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric" })} ${t}`;
+  }
+  const telHref = phone => "tel:" + String(phone || "").replace(/[^\d+]/g, "");
+  const smsHref = phone => "sms:" + String(phone || "").replace(/[^\d+]/g, "");
+  const itemsOf = o => Array.isArray(o.items) ? o.items : [];
+
+  // ── Kartičky objednávek (ze stejných dat a stejného hledání/řazení jako tabulka) ──
+  function renderOrderCards() {
+    const box = document.getElementById("m-cards");
+    if (!box || !isNew()) return;
+    const list = applySortToOrders(getFilteredOrders());
+    const head = document.getElementById("m-cards-head");
+    const allSel = list.length && list.every(o => selectedIds.has(o.id));
+    head.innerHTML = `<span>${list.length} objednávek</span>
+      ${list.length ? `<button type="button" onclick="mToggleSelectAll()">${allSel ? "Zrušit výběr" : "Vybrat vše"}</button>` : ""}`;
+
+    if (!list.length) { box.innerHTML = `<div class="m-empty">Žádné objednávky</div>`; return; }
+    box.innerHTML = list.map(o => {
+      const group = groupById(o.group_id);
+      const status = statusById(o.status_id);
+      const ip = orderIpMap[o.id] && orderIpMap[o.id].ip;
+      const blocked = ip && blockedIpSet.has(ip);
+      const items = itemsOf(o).map(it => `${esc(it.name)}${it.variant ? ` (${esc(it.variant)})` : ""} ×${esc(it.qty)}`).join(", ");
+      const sel = selectedIds.has(o.id);
+      return `
+        <div class="m-card${sel ? " selected" : ""}${blocked ? " blocked" : ""}" data-id="${o.id}" onclick="mOpenOrder(this.dataset.id, event)">
+          <label class="m-card-cb" onclick="event.stopPropagation()">
+            <input type="checkbox" aria-label="Vybrat objednávku" ${sel ? "checked" : ""} onchange="toggleSelect('${o.id}', this.checked); mRefresh()" />
+          </label>
+          <div class="m-card-body">
+          <div class="m-card-top">
+            <span class="m-card-name"><span class="m-card-num">#${o.order_number ?? "—"}</span>${esc(o.first_name)} ${esc(o.last_name)}</span>
+            <span class="m-card-total">${o.total_price} Kč</span>
+          </div>
+          <div class="m-card-meta">
+            <span>${when(o.created_at)}</span>
+            ${group ? `<span class="group-badge" style="background:${group.color};font-size:.72rem;padding:2px 8px">${group.name}</span>` : ""}
+            ${blocked ? `<span class="ip-blocked-badge">🚫 blokovaná IP</span>` : ""}
+          </div>
+          <div class="m-card-items">${items || "—"}</div>
+          ${o.note ? `<div class="m-card-note">${esc(o.note.length > 90 ? o.note.slice(0, 90) + "…" : o.note)}</div>` : ""}
+          <div class="m-card-bottom">
+            ${status ? `<span class="m-badge" style="background:${status.color}">${status.name}</span>` : `<span class="m-badge none">bez statusu</span>`}
+            ${o.phone ? `<a class="m-call" href="${esc(telHref(o.phone))}" aria-label="Zavolat" onclick="event.stopPropagation()">${ICON.phone}</a>` : ""}
+          </div>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  window.mRefresh = function () { renderOrderCards(); };
+
+  window.mToggleSelectAll = function () {
+    const list = getFilteredOrders();
+    const allSel = list.every(o => selectedIds.has(o.id));
+    list.forEach(o => allSel ? selectedIds.delete(o.id) : selectedIds.add(o.id));
+    updateActionBar();
+    renderOrdersTable();
+  };
+
+  // ── Stavové štítky nad seznamem ──
+  function renderPills() {
+    const el = document.getElementById("m-pills");
+    if (!el) return;
+    const annOn = typeof announcement !== "undefined" && announcement.enabled && announcement.text.trim();
+    el.innerHTML = `
+      <button type="button" class="m-pill ${ordersEnabled ? "on" : "off"}" onclick="mOpenMore()"><span class="dot"></span>${ordersEnabled ? "Objednávky zapnuté" : "Objednávky vypnuté"}</button>
+      ${annOn ? `<button type="button" class="m-pill ann" onclick="openAnnounceModal()">Oznámení zapnuté</button>` : ""}`;
+  }
+
+  // ── Spodní panel ──
+  let sheetOrderId = null;
+  let sheetMode = null;   // "order" | "more"
+
+  function openSheet(html) {
+    document.getElementById("m-sheet").innerHTML = `<div class="m-grip"></div>${html}`;
+    const ov = document.getElementById("m-sheet-overlay");
+    ov.classList.add("open");
+    document.body.style.overflow = "hidden";
+  }
+  function closeSheet() {
+    const ov = document.getElementById("m-sheet-overlay");
+    if (!ov || !ov.classList.contains("open")) return;
+    ov.classList.remove("open");
+    document.body.style.overflow = "";
+    sheetOrderId = null; sheetMode = null;
+  }
+  window.mCloseSheet = closeSheet;
+
+  // Detail objednávky
+  window.mOpenOrder = function (id) {
+    sheetOrderId = id; sheetMode = "order";
+    renderOrderSheet();
+  };
+
+  function renderOrderSheet() {
+    const o = allOrders.find(x => x.id === sheetOrderId);
+    if (!o) { closeSheet(); return; }
+    const items = itemsOf(o);
+    const subtotal = items.reduce((s, i) => s + (i.price || 0) * (i.qty || 0), 0);
+    const group = groupById(o.group_id);
+    const ip = orderIpMap[o.id] && orderIpMap[o.id].ip;
+    const blocked = ip && blockedIpSet.has(ip);
+    const statusBtns = [{ id: "", name: "Bez statusu", color: "#6b6f68" }, ...allStatuses].map(s => {
+      const active = (o.status_id || "") === s.id;
+      return `<button type="button" class="m-status-btn" style="${active ? `background:${s.color};border-color:${s.color};color:#fff` : ""}"
+                onclick="mSetStatus('${o.id}', '${s.id}')">${s.id ? s.name : "Bez statusu"}</button>`;
+    }).join("");
+
+    openSheet(`
+      <div class="m-sheet-head">
+        <div>
+          <div class="m-sheet-title">#${o.order_number ?? "—"} ${esc(o.first_name)} ${esc(o.last_name)}</div>
+          <div class="m-sheet-sub">${when(o.created_at)}${group ? ` · ${group.name}` : ""}</div>
+        </div>
+        <button type="button" class="m-close" aria-label="Zavřít" onclick="mCloseSheet()">✕</button>
+      </div>
+
+      ${o.phone ? `
+        <div class="m-row2">
+          <a class="m-btn primary" href="${esc(telHref(o.phone))}">${ICON.phone} Zavolat</a>
+          <a class="m-btn soft" href="${esc(smsHref(o.phone))}">${ICON.sms} Poslat SMS</a>
+        </div>` : ""}
+      <div class="m-contact">${esc(o.phone || "bez telefonu")}${o.email ? ` · ${esc(o.email)}` : ""}</div>
+
+      <div class="m-box">
+        ${items.map(i => `
+          <div class="m-line">
+            <div><strong>${esc(i.name)}</strong><small>${i.variant ? `${esc(i.variant)} · ` : ""}${esc(i.qty)} × ${esc(i.price)} Kč</small></div>
+            <strong style="white-space:nowrap">${esc((i.price || 0) * (i.qty || 0))} Kč</strong>
+          </div>`).join("")}
+        <div class="m-line" style="color:var(--gray-600)"><span>Doprava</span><span>${o.total_price - subtotal} Kč</span></div>
+        <div class="m-line total"><span>Celkem</span><span style="color:var(--green-dark)">${o.total_price} Kč</span></div>
+      </div>
+
+      ${o.note ? `<div class="m-card-note" style="font-size:.92rem;padding:10px 12px"><strong>Poznámka:</strong> ${esc(o.note)}</div>` : ""}
+
+      <div class="m-label">Status</div>
+      <div class="m-status-grid">${statusBtns}</div>
+
+      <div class="m-label">Kategorie zákazníka</div>
+      <select class="m-select" onchange="mSetGroup('${o.id}', this.value)">
+        <option value="">— bez kategorie —</option>
+        ${allGroups.map(g => `<option value="${g.id}" ${o.group_id === g.id ? "selected" : ""}>${g.name}</option>`).join("")}
+      </select>
+
+      ${isViewingOldRound() ? `<button type="button" class="m-btn soft wide" onclick="mReturn('${o.id}')">↩ Vrátit do aktuálního kola</button>` : ""}
+      <button type="button" class="m-btn danger wide" onclick="mDelete('${o.id}')">🗑 Přesunout do koše</button>
+
+      ${ip ? `<div class="m-ip">IP: <span class="ip-text">${esc(ip)}</span>
+        ${blocked ? `<span class="ip-blocked-badge">🚫 blokovaná</span>`
+                  : `<button type="button" class="btn-action" data-ip="${esc(ip)}" onclick="mBlockIp(this.dataset.ip)">🚫 Blokovat IP</button>`}</div>` : ""}
+    `);
+  }
+
+  window.mSetStatus = async function (id, statusId) { await assignStatus(id, statusId); if (sheetMode === "order") renderOrderSheet(); };
+  window.mSetGroup  = async function (id, groupId)  { await assignGroup(id, groupId);   if (sheetMode === "order") renderOrderSheet(); };
+  window.mBlockIp   = async function (ip)           { await blockIp(ip);               if (sheetMode === "order") renderOrderSheet(); };
+  window.mReturn    = async function (id) {
+    await returnToCurrent([id]);
+    if (!allOrders.some(o => o.id === id)) closeSheet();
+  };
+  window.mDelete    = async function (id) {
+    await deleteSingleOrder(id);
+    if (!allOrders.some(o => o.id === id)) closeSheet();
+  };
+
+  // Menu „Více"
+  window.mOpenMore = function () { sheetMode = "more"; renderMoreSheet(); };
+
+  function badgeText(id) {
+    const b = document.getElementById(id);
+    return b && b.style.display !== "none" ? b.textContent : "";
+  }
+
+  function renderMoreSheet() {
+    const annOn = announcement.enabled && announcement.text.trim();
+    const annText = annOn ? `Zapnuto · „${esc(announcement.text.length > 40 ? announcement.text.slice(0, 40) + "…" : announcement.text)}“` : "Vypnuto";
+    openSheet(`
+      <div class="m-sheet-head">
+        <div class="m-sheet-title">Více</div>
+        <button type="button" class="m-close" aria-label="Zavřít" onclick="mCloseSheet()">✕</button>
+      </div>
+
+      <div class="m-label">Obchod</div>
+      <div class="m-group">
+        <button type="button" class="m-item" onclick="mToggle('orders')">
+          <span class="m-item-main"><span class="m-item-title">Přijímat objednávky</span>
+            <span class="m-item-sub">${ordersEnabled ? "Zákazníci můžou objednávat" : "Objednávky jsou vypnuté"}</span></span>
+          <span class="m-switch ${ordersEnabled ? "on" : ""}" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="m-item" onclick="mToggle('phone')">
+          <span class="m-item-main"><span class="m-item-title">Vyžadovat telefon</span>
+            <span class="m-item-sub">${phoneRequired ? "Telefon je v košíku povinný" : "Telefon je nepovinný"}</span></span>
+          <span class="m-switch ${phoneRequired ? "on" : ""}" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="m-item" onclick="mCloseSheet(); openAnnounceModal()">
+          <span class="m-item-main"><span class="m-item-title">📢 Oznámení na hlavní stránce</span>
+            <span class="m-item-sub ${annOn ? "warn" : ""}">${annText}</span></span>
+          <span class="m-chev">›</span>
+        </button>
+      </div>
+
+      <div class="m-label">Správa</div>
+      <div class="m-group">
+        <button type="button" class="m-item" onclick="mCloseSheet(); openGroupsModal()">
+          <span class="m-item-main"><span class="m-item-title">🏷 Kategorie zákazníků</span></span>
+          <span class="m-item-meta">${allGroups.length}</span><span class="m-chev">›</span>
+        </button>
+        <button type="button" class="m-item" onclick="mCloseSheet(); openStatusesModal()">
+          <span class="m-item-main"><span class="m-item-title">🔖 Statusy objednávek</span></span>
+          <span class="m-item-meta">${allStatuses.length}</span><span class="m-chev">›</span>
+        </button>
+        <button type="button" class="m-item" onclick="mGoTab('blocked')">
+          <span class="m-item-main"><span class="m-item-title">🚫 Blokované IP</span></span>
+          <span class="m-item-meta">${badgeText("blocked-badge")}</span><span class="m-chev">›</span>
+        </button>
+        <button type="button" class="m-item" onclick="mGoTab('trash')">
+          <span class="m-item-main"><span class="m-item-title">🗑 Koš</span></span>
+          <span class="m-item-meta">${badgeText("trash-badge")}</span><span class="m-chev">›</span>
+        </button>
+        <button type="button" class="m-item" onclick="mCloseSheet(); refreshCurrentTab()">
+          <span class="m-item-main"><span class="m-item-title">↻ Obnovit data</span></span>
+        </button>
+      </div>
+
+      <div class="m-group">
+        <a class="m-item" href="index.html">
+          <span class="m-item-main"><span class="m-item-title">← Hlavní stránka obchodu</span></span>
+        </a>
+        <button type="button" class="m-item" onclick="setAdminLayout('classic')">
+          <span class="m-item-main"><span class="m-item-title">🖥 Přepnout na starý vzhled</span>
+            <span class="m-item-sub">Původní admin s tabulkou. Zpět jde tlačítkem „📱 Nový vzhled“ nahoře.</span></span>
+        </button>
+        <button type="button" class="m-item" onclick="logout()">
+          <span class="m-item-main"><span class="m-item-title">⎋ Odhlásit se</span></span>
+        </button>
+      </div>
+      <div class="m-layout-note">Nový mobilní vzhled · všechny funkce jsou stejné jako ve starém</div>
+    `);
+  }
+
+  window.mToggle = async function (what) {
+    if (what === "orders") await toggleOrders();
+    else await togglePhoneRequired();
+    renderPills();
+    if (sheetMode === "more") renderMoreSheet();
+  };
+
+  // ── Spodní lišta ──
+  window.mGoTab = function (tab) {
+    closeSheet();
+    const btn = document.querySelector(`.tab-btn[data-tab="${tab}"]`);
+    if (btn) btn.click();
+    window.scrollTo(0, 0);
+  };
+  window.mPrint = function () {
+    if (currentTab !== "orders") mGoTab("orders");
+    printOrders();
+  };
+
+  function syncNav() {
+    document.querySelectorAll("#m-nav [data-nav]").forEach(b => b.classList.toggle("active", b.dataset.nav === currentTab));
+    const more = document.querySelector('#m-nav [data-nav="more"]');
+    if (more) more.classList.toggle("active", currentTab === "blocked" || currentTab === "trash");
+    const roundsBtn = document.querySelector('#m-nav [data-nav="rounds"]');
+    if (roundsBtn) roundsBtn.style.visibility = roundsEnabled ? "" : "hidden";
+  }
+
+  // ── Vložení prvků do stránky ──
+  function injectDom() {
+    // Horní lišta: tlačítko Obnovit (nový vzhled) + přepínač na nový vzhled (starý vzhled na mobilu)
+    const header = document.querySelector(".admin-header");
+    const refresh = document.createElement("button");
+    refresh.type = "button"; refresh.className = "m-header-btn m-only"; refresh.setAttribute("aria-label", "Obnovit");
+    refresh.innerHTML = ICON.refresh; refresh.onclick = () => refreshCurrentTab();
+    header.appendChild(refresh);
+
+    const sw = document.createElement("button");
+    sw.type = "button"; sw.id = "m-switch-new"; sw.className = "btn-outline";
+    sw.textContent = "📱 Nový vzhled"; sw.onclick = () => setAdminLayout("new");
+    document.querySelector(".admin-actions").prepend(sw);
+
+    // Štítky + kartičky v záložce Objednávky
+    const main = document.querySelector("#tab-orders .admin-main");
+    const pills = document.createElement("div");
+    pills.id = "m-pills"; pills.className = "m-pills m-only";
+    document.getElementById("tab-orders").insertBefore(pills, main);
+
+    const cardsHead = document.createElement("div");
+    cardsHead.id = "m-cards-head"; cardsHead.className = "m-cards-head m-only";
+    const cards = document.createElement("div");
+    cards.id = "m-cards"; cards.className = "m-cards m-only";
+    const screen = document.getElementById("orders-screen");
+    screen.parentNode.insertBefore(cardsHead, screen);
+    screen.parentNode.insertBefore(cards, screen);
+
+    // Spodní lišta
+    const nav = document.createElement("nav");
+    nav.id = "m-nav"; nav.className = "m-nav m-only"; nav.setAttribute("aria-label", "Hlavní menu");
+    nav.innerHTML = `
+      <button type="button" data-nav="orders" onclick="mGoTab('orders')">${ICON.orders}Objednávky</button>
+      <button type="button" data-nav="rounds" onclick="mGoTab('rounds')">${ICON.rounds}Kola</button>
+      <button type="button" data-nav="products" onclick="mGoTab('products')">${ICON.products}Produkty</button>
+      <button type="button" onclick="mPrint()">${ICON.print}Tisk</button>
+      <button type="button" data-nav="more" onclick="mOpenMore()">${ICON.more}Více</button>`;
+    document.getElementById("admin-content").appendChild(nav);
+
+    // Spodní panel
+    const ov = document.createElement("div");
+    ov.id = "m-sheet-overlay"; ov.className = "m-sheet-overlay";
+    ov.innerHTML = `<div class="m-sheet" id="m-sheet" role="dialog" aria-modal="true"></div>`;
+    ov.addEventListener("click", e => { if (e.target === ov) closeSheet(); });
+    document.body.appendChild(ov);
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+
+    // Přepnutí záložky (i odjinud, např. „Zobrazit" v Historii kol) → aktualizuj spodní lištu
+    document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => setTimeout(syncNav, 0)));
+  }
+
+  // ── Napojení na stávající funkce: po jejich doběhnutí překresli i nový vzhled ──
+  function after(name, fn) {
+    const orig = window[name];
+    if (typeof orig !== "function") return;
+    window[name] = function (...args) {
+      const r = orig.apply(this, args);
+      if (r && typeof r.then === "function") return r.then(v => { fn(); return v; });
+      fn();
+      return r;
+    };
+  }
+
+  function init() {
+    injectDom();
+    after("renderOrdersTable", () => { renderOrderCards(); if (sheetMode === "order") renderOrderSheet(); });
+    after("renderRoundBar", syncNav);
+    after("updateOrdersToggleBtn", renderPills);
+    after("updateAnnounceBtn", renderPills);
+    after("loadRounds", syncNav);
+    if (narrowMQ.addEventListener) narrowMQ.addEventListener("change", applyLayout);
+    else narrowMQ.addListener(applyLayout);
+    applyLayout();
+  }
+
+  init();
+})();
