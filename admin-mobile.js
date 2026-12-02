@@ -347,6 +347,7 @@
       openPick: null,
       lines: itemsOf(o).map(it => ({ ...it, qty: Number(it.qty) || 0, price: Number(it.price) || 0 })),
     };
+    edit.origLines = edit.lines.map(l => ({ ...l }));   // pro přehled změn v e-mailu
     sheetMode = "edit";
     renderEditSheet();
   };
@@ -511,6 +512,13 @@
       return l.productId ? { productId: l.productId, ...it } : it;
     });
     const total = editTotals().total;
+    // Přehled změn pro e-mail: + přidáno / − odebráno (změna varianty = odebrání staré + přidání nové)
+    const key = l => `${l.productId || l.name}|${l.variant || ""}`;
+    const diffMap = new Map();
+    edit.origLines.forEach(l => { const k = key(l); const d = diffMap.get(k) || { name: l.name, variant: l.variant || "", qty: 0 }; d.qty -= l.qty; diffMap.set(k, d); });
+    edit.lines.forEach(l => { const k = key(l); const d = diffMap.get(k) || { name: l.name, variant: l.variant || "", qty: 0 }; d.qty += l.qty; diffMap.set(k, d); });
+    const changes = [...diffMap.values()].filter(d => d.qty !== 0);
+    const prevTotal = edit.origTotal;
     const { error } = await db.from("orders").update({ items, total_price: total }).eq("id", o.id);
     if (error) { alert("Chyba při ukládání: " + error.message); btn.disabled = false; btn.textContent = "Uložit změny"; return; }
     o.items = items;
@@ -521,7 +529,7 @@
     renderOrdersTable();
 
     if (o.email && confirm(`Objednávka je uložená.\n\nPoslat zákazníkovi aktualizovanou rekapitulaci na ${o.email}?`)) {
-      const { data, error: mailErr } = await db.functions.invoke("order-email", { body: { orderId: id, resend: true } });
+      const { data, error: mailErr } = await db.functions.invoke("order-email", { body: { orderId: id, resend: true, changes, prevTotal } });
       if (mailErr || !data || !data.sent) alert("E-mail se nepodařilo odeslat." + (data && data.error ? `\n${data.error}` : ""));
       else alert(`Aktualizovaná rekapitulace odešla na ${o.email}.`);
     }

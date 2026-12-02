@@ -2,8 +2,9 @@
 // Volá ji cart.html hned po odeslání objednávky s { orderId }.
 // Každá objednávka dostane mail nejvýš jednou a jen do 15 minut od vytvoření,
 // takže funkci nejde zneužít k opakovanému posílání.
-// Výjimka: admin po úpravě objednávky pošle { orderId, resend: true } — to projde jen
+// Výjimka: admin po úpravě objednávky pošle { orderId, resend: true, changes, prevTotal } — to projde jen
 // s přihlášeným adminem (kontroluje se databázovou funkcí is_admin()).
+// changes = [{ name, variant, qty }] — kladné qty = přidáno (zeleně +), záporné = odebráno (červeně −).
 //
 // Potřebné secrets (Supabase → Edge Functions → Secrets):
 //   GMAIL_USER          – Gmail adresa obchodu
@@ -33,8 +34,39 @@ function esc(v: unknown) {
 }
 
 type Item = { name: string; variant?: string; qty: number; price: number };
+type Change = { name: string; variant: string; qty: number };
 
-function emailHTML(o: Record<string, any>, link: string, updated = false) {
+// Přehled změn od admina — jen očištěná data (texty se navíc escapují při vkládání do HTML)
+function cleanChanges(raw: unknown): Change[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 100).flatMap((c: any) => {
+    const qty = Number(c?.qty);
+    if (!Number.isInteger(qty) || qty === 0 || Math.abs(qty) > 9999) return [];
+    return [{ name: String(c?.name ?? "").slice(0, 200), variant: String(c?.variant ?? "").slice(0, 100), qty }];
+  });
+}
+
+function changesHTML(changes: Change[], prevTotal: number | null, total: number) {
+  if (!changes.length && prevTotal === null) return "";
+  const rows = changes.map((c) => {
+    const add = c.qty > 0;
+    const color = add ? "#1d7a43" : "#b3261e";
+    const bg = add ? "#e8f6ee" : "#fdecea";
+    return `<tr><td style="padding:6px 10px;background:${bg};color:${color};border-radius:6px">
+      <strong>${add ? "+" : "−"} ${Math.abs(c.qty)}×</strong> ${esc(c.name)}${c.variant ? ` <span style="opacity:.8">(${esc(c.variant)})</span>` : ""}
+      <span style="float:right;font-size:12px">${add ? "přidáno" : "odebráno"}</span></td></tr>`;
+  }).join(`<tr><td style="height:4px"></td></tr>`);
+  const diff = prevTotal === null ? 0 : total - prevTotal;
+  return `
+    <div style="border:1px solid #e6e5e0;border-radius:10px;padding:12px 14px;margin:16px 0">
+      <div style="font-weight:bold;margin-bottom:8px">Co se změnilo</div>
+      ${rows ? `<table style="width:100%;border-collapse:separate">${rows}</table>` : ""}
+      ${prevTotal !== null && diff !== 0 ? `<p style="margin:10px 0 0;color:#555">Cena: <s>${esc(prevTotal)} Kč</s> → <strong>${esc(total)} Kč</strong>
+        <span style="color:${diff > 0 ? "#b3261e" : "#1d7a43"}">(${diff > 0 ? "+" : "−"}${esc(Math.abs(diff))} Kč)</span></p>` : ""}
+    </div>`;
+}
+
+function emailHTML(o: Record<string, any>, link: string, updated = false, changesBlock = "") {
   const items: Item[] = Array.isArray(o.items) ? o.items : [];
   const totalQty = items.reduce((s, i) => s + (i.qty || 0), 0);
   const delivery = totalQty * DELIVERY_PER_ITEM;
@@ -57,6 +89,7 @@ function emailHTML(o: Record<string, any>, link: string, updated = false) {
     <p style="margin-top:0;color:#555">Toto je aktuální podoba objednávky č. <strong>${esc(o.order_number)}</strong>.</p>`
       : `<h2 style="color:#3f7856;margin-bottom:4px">Děkujeme za objednávku!</h2>
     <p style="margin-top:0;color:#555">Objednávka č. <strong>${esc(o.order_number)}</strong> byla přijata.</p>`}
+    ${changesBlock}
 
     <table style="width:100%;border-collapse:collapse;margin:16px 0">
       ${rows}
@@ -83,7 +116,7 @@ function emailHTML(o: Record<string, any>, link: string, updated = false) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
-  const { orderId, resend } = await req.json().catch(() => ({}));
+  const { orderId, resend, changes, prevTotal } = await req.json().catch(() => ({}));
   if (typeof orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(orderId)) {
     return json({ error: "Neplatné ID objednávky" }, 400);
   }
@@ -146,7 +179,9 @@ Deno.serve(async (req) => {
       subject: updated
         ? `Upravená objednávka č. ${order.order_number}`
         : `Potvrzení objednávky č. ${order.order_number}`,
-      html: emailHTML(order, link, updated),
+      html: emailHTML(order, link, updated, updated
+        ? changesHTML(cleanChanges(changes), typeof prevTotal === "number" && Number.isFinite(prevTotal) ? prevTotal : null, Number(order.total_price) || 0)
+        : ""),
     });
   } catch (e) {
     // Mail neodešel — uvolni rezervaci, ať jde zkusit znovu (u úpravy necháme původní čas)
