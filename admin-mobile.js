@@ -272,7 +272,7 @@
       </div>
 
       ${o.phone ? `
-        <div class="m-row2">
+        <div class="m-row2 m-call-row">
           <a class="m-btn primary" href="${esc(telHref(o.phone))}">${ICON.phone} Zavolat</a>
           <a class="m-btn soft" href="${esc(smsHref(o.phone))}">${ICON.sms} Poslat SMS</a>
         </div>` : ""}
@@ -412,7 +412,12 @@
     ].filter(([tab]) => tab !== "rounds" || roundsEnabled)
      .map(([tab, icon, label, extra]) =>
        `<button type="button" class="${currentTab === tab ? "active" : ""}" onclick="mGoTab('${tab}')">${icon}<span>${label}</span>${extra}</button>`).join("");
-    el.innerHTML = `<div class="m-side-nav">${nav}</div>`;
+    el.innerHTML = `
+      <div class="m-side-nav">${nav}</div>
+      <div class="m-side-actions">
+        <button type="button" class="m-btn primary" onclick="mPrint()">${ICON.print.replace("<svg ", '<svg width="18" height="18" ')} Vytisknout</button>
+        <button type="button" class="m-btn" onclick="refreshCurrentTab()">${ICON.refresh} Obnovit</button>
+      </div>`;
   }
 
   window.mToggle = async function (what) {

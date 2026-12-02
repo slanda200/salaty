@@ -209,6 +209,18 @@ body.adm-new .m-cards-head { display: flex !important; align-items: center; just
   .m-side-nav button.active { background: var(--green-light); color: var(--green-dark); font-weight: 800; }
   .m-side-nav svg { width: 20px; height: 20px; flex-shrink: 0; }
   .m-side-nav .m-count { margin-left: auto; }
+  .m-side-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--gray-200); }
+  .m-side-actions .m-btn { width: 100%; min-height: 44px; }
+  .m-side-actions svg { width: 18px; height: 18px; }
+
+  /* Horní lišta: Vytisknout a Obnovit jsou vlevo, Vypnout objednávky vedle Odhlásit */
+  body.adm-new #header-print,
+  body.adm-new .admin-actions .btn-outline[onclick^="refreshCurrentTab"] { display: none !important; }
+  body.adm-new #orders-toggle-btn { order: 9; }
+  body.adm-new .admin-actions .btn-outline[onclick^="logout"] { order: 10; }
+
+  /* Detail: volat a SMS jde jen z mobilu */
+  .m-sheet .m-call-row { display: none; }
 
   body.adm-new .admin-main { padding: 20px 24px 32px; }
   body.adm-new .round-bar { margin: 0 0 14px; }
