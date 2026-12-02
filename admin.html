@@ -6,7 +6,7 @@
   <title>Saláty od Kašši – Admin</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="style.css?v=8" />
-  <link rel="stylesheet" href="admin-mobile.css?v=6" />
+  <link rel="stylesheet" href="admin-mobile.css?v=7" />
   <style>
     /* ── TABS ── */
     .tabs { display:flex; border-bottom:2px solid var(--gray-200); background:#fff; padding:0 24px; }
@@ -452,6 +452,7 @@
         <li><strong>🆕 Tlačítko Novinky</strong> — tyto novinky si kdykoli otevřeš tlačítkem „🆕 Novinky“ nahoře. U každé je datum, kdy přibyla.</li>
         <li><strong>✨ Nový vzhled na počítači</strong> — vlevo stránky (Objednávky, Historie kol, Produkty, Blokované IP, Koš) a pod nimi Vytisknout a Obnovit, nahoře lišta s ostatními tlačítky. Objednávky jsou v řádcích, kliknutím na řádek otevřeš detail a změníš status i kategorii jedním kliknutím. Sloupce si vybereš tlačítkem „⚙ Sloupce“. Na původní vzhled se vrátíš tlačítkem „🖥 Starý vzhled“, zpět tlačítkem „✨ Nový vzhled“.</li>
         <li><strong>📱 Nový vzhled na mobilu</strong> — objednávky jako kartičky, klepnutím se otevře detail (Zavolat, SMS, status, kategorie), dole lišta Objednávky · Kola · Produkty · Tisk · Více. Starý vzhled vrátíš v menu „Více“.</li>
+        <li><strong>✏️ Úprava objednávky</strong> — v detailu objednávky (nebo tlačítkem ✏️ v Akcích) jde objednávku upravit: přidat produkty ze stejné nabídky jako na webu, změnit variantu a množství nebo položku odebrat. Cena i doprava se přepočítají samy a změna se hned projeví v tabulce, tisku i v rekapitulaci zákazníka. Když má zákazník e-mail, admin se zeptá, jestli mu poslat aktualizovanou rekapitulaci.</li>
         <li><strong>🔎 Lepší hledání v objednávkách</strong> — hledání najde kromě jména, telefonu a e-mailu i kategorii, status, číslo objednávky (např. „#25“), položku nebo poznámku. Diakritika nevadí a jde kombinovat víc slov, např. „prace zaplaceno“.</li>
         <li><strong>💰 Ceny vždy aktuální</strong> — když v Produktech změníš cenu, propíše se i do objednávek aktuálního kola a admin ti řekne, kolika objednávek se to týká (rozdíl případně dorovnáš). Zákazníkům se v košíku vždy ukáže aktuální cena.</li>
         <li><strong>🔄 Kola objednávek</strong> — nad statistikami je tlačítko „Uzavřít kolo a začít nové“. Objednávky se přesunou do „📚 Historie kol“ (nic se nemaže) a začneš s prázdnou tabulkou i statistikami. Staré kolo si tam můžeš kdykoli otevřít, vytisknout stejně jako dřív, objednávky smazat nebo je vrátit do aktuálního kola.</li>
@@ -884,7 +885,7 @@ function enterAdmin() {
 
 // ── WHAT'S NEW ──────────────────────────────────────────
 // Zvyš toto číslo při každé nové sadě novinek — modal se pak ukáže znovu všem adminům.
-const WHATSNEW_VERSION = "13";
+const WHATSNEW_VERSION = "14";
 
 function maybeShowWhatsNew() {
   const seen = localStorage.getItem("admin_whatsnew_seen");
@@ -1231,6 +1232,7 @@ function orderRowHTML(o) {
       <td data-column="ip" class="no-print">${ipCell}</td>
       <td data-column="akce">
         ${isViewingOldRound() ? `<button class="btn-return" onclick="returnToCurrent(['${o.id}'])" title="Vrátit do aktuálního kola">↩</button>` : ""}
+        <button class="btn-return" onclick="mEditOrder('${o.id}')" title="Upravit objednávku">✏️</button>
         <button class="btn-trash" onclick="deleteSingleOrder('${o.id}')" title="Smazat">🗑</button>
       </td>
     </tr>`;
@@ -2388,7 +2390,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <div id="print-area"></div>
 
 <!-- Nový mobilní vzhled (jen vzhled, funkce jsou výše). Starý vzhled jde přepnout v menu Více. -->
-<script src="admin-mobile.js?v=6"></script>
+<script src="admin-mobile.js?v=7"></script>
 
 </body>
 </html>

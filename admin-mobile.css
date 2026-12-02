@@ -120,6 +120,34 @@ body.adm-new .m-cards-head { display: flex !important; align-items: center; just
 .m-layout-note { font-size: .8rem; color: var(--gray-600); text-align: center; margin-top: 6px; }
 .m-count { background: #c0392b; color: #fff; border-radius: 50px; padding: 1px 8px; font-size: .75rem; font-weight: 700; }
 
+/* ── Úprava objednávky ── */
+.m-edit-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #efefeb; }
+.m-edit-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.m-edit-name small { color: var(--gray-600); font-size: .8rem; }
+.m-edit-variant { border: 1.5px solid var(--gray-200); border-radius: 8px; padding: 4px 6px; font-family: inherit; font-size: .85rem; background: #fff; max-width: 100%; }
+.m-edit-qty { display: flex; align-items: center; gap: 4px; }
+.m-edit-qty button { width: 32px; height: 32px; border-radius: 50%; border: none; background: var(--green-light); color: var(--green-dark); font-size: 1.1rem; font-weight: 800; cursor: pointer; }
+.m-edit-qty input { width: 48px; height: 32px; text-align: center; border: 1.5px solid var(--gray-200); border-radius: 8px; font-family: inherit; font-size: .95rem; }
+.m-edit-sum { white-space: nowrap; min-width: 64px; text-align: right; }
+.m-edit-rm { width: 32px; height: 32px; border-radius: 50%; border: none; background: none; color: var(--gray-400); font-size: 1rem; cursor: pointer; }
+.m-edit-rm:hover { background: #fdecea; color: #c0392b; }
+.m-edit-search { margin-bottom: 8px; }
+.m-edit-picker { max-height: 320px; overflow-y: auto; border: 1px solid var(--gray-200); border-radius: 12px; padding: 4px 8px 8px; }
+.m-edit-cat { font-size: .72rem; font-weight: 800; color: var(--gray-600); text-transform: uppercase; letter-spacing: .04em; margin: 10px 4px 4px; }
+.m-edit-prod { border-radius: 10px; }
+.m-edit-prod.open { background: var(--green-light); padding-bottom: 8px; }
+.m-edit-prod-btn { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 10px; border: none; background: none; text-align: left; font-family: inherit; font-size: .95rem; color: var(--gray-800); cursor: pointer; border-radius: 10px; }
+.m-edit-prod-btn:hover { background: #f1f6f3; }
+.m-edit-prod-btn span:first-child { flex: 1; font-weight: 600; }
+.m-edit-prod-btn small { color: var(--gray-600); }
+.m-edit-plus { color: var(--green-dark); font-weight: 800; }
+.m-edit-vars { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; padding: 0 8px; }
+.m-btn:disabled { opacity: .5; cursor: default; }
+@media (max-width: 760px) {
+  .m-edit-line { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .m-edit-sum { display: none; }
+}
+
 /* ═════════════ MOBIL ═════════════ */
 @media (max-width: 760px) {
   body.adm-new { padding-bottom: 84px; }

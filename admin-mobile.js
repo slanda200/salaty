@@ -111,7 +111,7 @@
         return `<span class="ip-cell" ${stop}><span class="ip-text" title="${esc(orderIpMap[o.id].user_agent)}">${esc(ip)}</span>${blocked
           ? `<span class="ip-blocked-badge">🚫</span>`
           : `<button class="btn-block" data-ip="${esc(ip)}" onclick="blockIp(this.dataset.ip)" title="Blokovat IP">🚫</button>`}</span>`;
-      case "akce": return `<span class="c-acts" ${stop}>${isViewingOldRound() ? `<button class="btn-return" onclick="returnToCurrent(['${o.id}'])" title="Vrátit do aktuálního kola">↩</button>` : ""}<button class="btn-trash" onclick="deleteSingleOrder('${o.id}')" title="Smazat">🗑</button></span>`;
+      case "akce": return `<span class="c-acts" ${stop}><button class="btn-return" onclick="mEditOrder('${o.id}')" title="Upravit objednávku">✏️</button>${isViewingOldRound() ? `<button class="btn-return" onclick="returnToCurrent(['${o.id}'])" title="Vrátit do aktuálního kola">↩</button>` : ""}<button class="btn-trash" onclick="deleteSingleOrder('${o.id}')" title="Smazat">🗑</button></span>`;
     }
     return "";
   }
@@ -290,6 +290,8 @@
 
       ${o.note ? `<div class="m-card-note" style="font-size:.92rem;padding:10px 12px"><strong>Poznámka:</strong> ${esc(o.note)}</div>` : ""}
 
+      <button type="button" class="m-btn soft wide" style="margin:0 0 4px" onclick="mEditOrder('${o.id}')">✏️ Upravit objednávku (přidat / ubrat položky)</button>
+
       <div class="m-label">Status</div>
       <div class="m-status-grid">${statusBtns}</div>
 
@@ -315,6 +317,215 @@
   window.mDelete    = async function (id) {
     await deleteSingleOrder(id);
     if (!allOrders.some(o => o.id === id)) closeSheet();
+  };
+
+
+  // ── Úprava objednávky (přidat / ubrat / změnit položky) ─────────────────
+  // Ukládá se ve STEJNÉM formátu jako objednávka ze stránky: items = [{productId, name, variant, qty, price}],
+  // total_price = zboží + počet kusů × DELIVERY_PER_ITEM (stejně jako počítá databáze u nové objednávky).
+  // Tisk, statistiky, rekapitulace i „Moje objednávky" tak fungují beze změny.
+  let edit = null;          // { orderId, lines: [...], origTotal, openPick: productId|null }
+  let shopProducts = null;  // aktivní produkty z nabídky
+
+  async function loadShopProducts() {
+    if (shopProducts) return shopProducts;
+    const { data, error } = await db.from("products").select("*").eq("active", true).order("name");
+    if (error) { alert("Nepodařilo se načíst produkty: " + error.message); return null; }
+    shopProducts = data || [];
+    return shopProducts;
+  }
+  const productOf = id => (shopProducts || []).find(p => p.id === id) || null;
+  const variantsOf = p => (p && Array.isArray(p.variants)) ? p.variants : [];
+
+  window.mEditOrder = async function (id) {
+    const o = allOrders.find(x => x.id === id);
+    if (!o) return;
+    if (!(await loadShopProducts())) return;
+    edit = {
+      orderId: id,
+      origTotal: o.total_price || 0,
+      openPick: null,
+      lines: itemsOf(o).map(it => ({ ...it, qty: Number(it.qty) || 0, price: Number(it.price) || 0 })),
+    };
+    sheetMode = "edit";
+    renderEditSheet();
+  };
+
+  function editTotals() {
+    const qty = edit.lines.reduce((s, l) => s + l.qty, 0);
+    const goods = edit.lines.reduce((s, l) => s + l.qty * l.price, 0);
+    const delivery = qty * DELIVERY_PER_ITEM;
+    return { qty, goods, delivery, total: goods + delivery };
+  }
+
+  function renderEditSheet() {
+    const o = allOrders.find(x => x.id === edit.orderId);
+    if (!o) { closeSheet(); return; }
+    const t = editTotals();
+    const diff = t.total - edit.origTotal;
+    const lines = edit.lines.map((l, i) => {
+      const p = l.productId ? productOf(l.productId) : null;
+      const vars = variantsOf(p);
+      const variantCtl = vars.length > 1
+        ? `<select class="m-edit-variant" onchange="mEditVariant(${i}, this.value)">${vars.map(v =>
+            `<option value="${esc(v.label)}" ${v.label === l.variant ? "selected" : ""}>${esc(v.label)} — ${esc(v.price)} Kč</option>`).join("")}</select>`
+        : (l.variant ? `<small>${esc(l.variant)}</small>` : "");
+      return `
+        <div class="m-edit-line">
+          <div class="m-edit-name"><strong>${esc(l.name)}</strong>${variantCtl}<small>${esc(l.price)} Kč / ks</small></div>
+          <div class="m-edit-qty">
+            <button type="button" aria-label="Ubrat" onclick="mEditQty(${i}, -1)">−</button>
+            <input type="number" min="1" value="${l.qty}" aria-label="Množství" onchange="mEditQtySet(${i}, this.value)" />
+            <button type="button" aria-label="Přidat" onclick="mEditQty(${i}, 1)">+</button>
+          </div>
+          <strong class="m-edit-sum">${l.qty * l.price} Kč</strong>
+          <button type="button" class="m-edit-rm" aria-label="Odebrat položku" title="Odebrat" onclick="mEditRemove(${i})">✕</button>
+        </div>`;
+    }).join("");
+
+    openSheet(`
+      <div class="m-sheet-head">
+        <div>
+          <div class="m-sheet-title">✏️ Upravit objednávku #${o.order_number ?? "—"}</div>
+          <div class="m-sheet-sub">${esc(o.first_name)} ${esc(o.last_name)}</div>
+        </div>
+        <button type="button" class="m-close" aria-label="Zavřít" onclick="mEditCancel()">✕</button>
+      </div>
+
+      <div class="m-label">Položky</div>
+      <div class="m-box">
+        ${lines || `<div class="m-empty" style="padding:16px">Objednávka nemá žádné položky — přidej produkt níže.</div>`}
+        <div class="m-line" style="color:var(--gray-600)"><span>Doprava (${t.qty} ks × ${DELIVERY_PER_ITEM} Kč)</span><span>${t.delivery} Kč</span></div>
+        <div class="m-line total"><span>Celkem</span><span style="color:var(--green-dark)">${t.total} Kč
+          ${diff ? `<small style="display:inline;color:${diff > 0 ? "#b0302a" : "var(--green-dark)"};font-weight:700"> (${diff > 0 ? "+" : ""}${diff} Kč)</small>` : ""}</span></div>
+      </div>
+
+      <div class="m-label">Přidat produkt</div>
+      <input type="search" class="m-select m-edit-search" id="m-edit-search" placeholder="Hledat produkt…" autocomplete="off" oninput="mEditRenderPicker()" />
+      <div class="m-edit-picker" id="m-edit-picker"></div>
+
+      <div class="m-row2" style="margin-top:14px">
+        <button type="button" class="m-btn" onclick="mEditCancel()">Zrušit</button>
+        <button type="button" class="m-btn primary" id="m-edit-save" onclick="mEditSave()" ${edit.lines.length ? "" : "disabled"}>Uložit změny</button>
+      </div>
+    `);
+    mEditRenderPicker();
+  }
+
+  // Seznam produktů jako na hlavní stránce (bez překreslení vyhledávacího pole, ať neztratí kurzor)
+  window.mEditRenderPicker = function () {
+    const box = document.getElementById("m-edit-picker");
+    if (!box || !edit) return;
+    const words = normSearch(document.getElementById("m-edit-search").value).split(/\s+/).filter(Boolean);
+    const list = (shopProducts || []).filter(p => {
+      const text = normSearch(`${p.name} ${p.category}`);
+      return words.every(w => text.includes(w));
+    });
+    const byCat = {};
+    list.forEach(p => (byCat[p.category] = byCat[p.category] || []).push(p));
+    box.innerHTML = Object.keys(byCat).sort((a, b) => a.localeCompare(b)).map(cat => `
+      <div class="m-edit-cat">${esc(cat)}</div>
+      ${byCat[cat].map(p => {
+        const vars = variantsOf(p);
+        const open = edit.openPick === p.id;
+        return `
+          <div class="m-edit-prod${open ? " open" : ""}">
+            <button type="button" class="m-edit-prod-btn" data-id="${p.id}" onclick="mEditPick(this.dataset.id)">
+              <span>${esc(p.name)}</span><small>${vars.length ? `od ${Math.min(...vars.map(v => Number(v.price) || 0))} Kč` : ""}</small><span class="m-edit-plus">＋</span>
+            </button>
+            ${open ? `<div class="m-edit-vars">${vars.map((v, vi) =>
+              `<button type="button" class="m-status-btn" data-id="${p.id}" onclick="mEditAdd(this.dataset.id, ${vi})">${esc(v.label)} — ${esc(v.price)} Kč</button>`).join("")}</div>` : ""}
+          </div>`;
+      }).join("")}`).join("") || `<div class="m-empty" style="padding:12px">Nic nenalezeno</div>`;
+  };
+
+  window.mEditPick = function (id) {
+    const p = productOf(id);
+    const vars = variantsOf(p);
+    if (vars.length <= 1) { mEditAdd(id, 0); return; }   // jen jedna varianta → rovnou přidat
+    edit.openPick = edit.openPick === id ? null : id;
+    mEditRenderPicker();
+  };
+
+  window.mEditAdd = function (id, vi) {
+    const p = productOf(id);
+    if (!p) return;
+    const v = variantsOf(p)[vi];
+    const variant = v ? v.label : "";
+    const price = v ? Number(v.price) || 0 : 0;
+    const same = edit.lines.find(l => l.productId === id && (l.variant || "") === variant);
+    if (same) same.qty += 1;
+    else edit.lines.push({ productId: p.id, name: p.name, variant, qty: 1, price });
+    edit.openPick = null;
+    const search = document.getElementById("m-edit-search").value;
+    renderEditSheet();
+    const s = document.getElementById("m-edit-search");
+    s.value = search; mEditRenderPicker();
+  };
+
+  window.mEditQty = function (i, d) {
+    edit.lines[i].qty = Math.max(1, edit.lines[i].qty + d);
+    renderEditKeepSearch();
+  };
+  window.mEditQtySet = function (i, val) {
+    edit.lines[i].qty = Math.max(1, Math.min(9999, parseInt(val, 10) || 1));
+    renderEditKeepSearch();
+  };
+  window.mEditRemove = function (i) {
+    edit.lines.splice(i, 1);
+    renderEditKeepSearch();
+  };
+  window.mEditVariant = function (i, label) {
+    const l = edit.lines[i];
+    const v = variantsOf(productOf(l.productId)).find(v => v.label === label);
+    if (!v) return;
+    const other = edit.lines.find((x, k) => k !== i && x.productId === l.productId && (x.variant || "") === label);
+    if (other) { other.qty += l.qty; edit.lines.splice(i, 1); }   // stejná varianta už v objednávce je → sečíst
+    else { l.variant = v.label; l.price = Number(v.price) || 0; }
+    renderEditKeepSearch();
+  };
+  function renderEditKeepSearch() {
+    const s = document.getElementById("m-edit-search");
+    const q = s ? s.value : "";
+    const scroll = document.getElementById("m-sheet").scrollTop;
+    renderEditSheet();
+    document.getElementById("m-edit-search").value = q;
+    mEditRenderPicker();
+    document.getElementById("m-sheet").scrollTop = scroll;
+  }
+
+  window.mEditCancel = function () {
+    const id = edit && edit.orderId;
+    edit = null;
+    if (id && isNew()) mOpenOrder(id); else closeSheet();
+  };
+
+  window.mEditSave = async function () {
+    if (!edit || !edit.lines.length) return;
+    const o = allOrders.find(x => x.id === edit.orderId);
+    if (!o) return;
+    const btn = document.getElementById("m-edit-save");
+    btn.disabled = true; btn.textContent = "Ukládám…";
+    const items = edit.lines.map(l => {
+      const it = { name: l.name, variant: l.variant || "", qty: l.qty, price: l.price };
+      return l.productId ? { productId: l.productId, ...it } : it;
+    });
+    const total = editTotals().total;
+    const { error } = await db.from("orders").update({ items, total_price: total }).eq("id", o.id);
+    if (error) { alert("Chyba při ukládání: " + error.message); btn.disabled = false; btn.textContent = "Uložit změny"; return; }
+    o.items = items;
+    o.total_price = total;
+    const id = o.id;
+    edit = null;
+    updateStats(allOrders);
+    renderOrdersTable();
+
+    if (o.email && confirm(`Objednávka je uložená.\n\nPoslat zákazníkovi aktualizovanou rekapitulaci na ${o.email}?`)) {
+      const { data, error: mailErr } = await db.functions.invoke("order-email", { body: { orderId: id, resend: true } });
+      if (mailErr || !data || !data.sent) alert("E-mail se nepodařilo odeslat." + (data && data.error ? `\n${data.error}` : ""));
+      else alert(`Aktualizovaná rekapitulace odešla na ${o.email}.`);
+    }
+    if (isNew()) mOpenOrder(id); else closeSheet();
   };
 
   // Menu „Více"
