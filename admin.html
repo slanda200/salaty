@@ -14,6 +14,16 @@
     .tab-panel { display:none; }
     .tab-panel.active { display:block; }
 
+    /* ── KOLA ── */
+    .round-bar { display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; margin:0 16px 14px; padding:10px 14px; border-radius:10px; background:var(--green-light); border:1.5px solid #b9e3d3; font-size:.95rem; }
+    .round-bar.is-old { background:#fffbe6; border-color:#f0d060; }
+    .round-bar .round-title { font-weight:700; }
+    .round-bar .round-sub { color:var(--gray-600); }
+    .round-bar .round-actions { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+    .btn-return { background:none; border:none; cursor:pointer; color:var(--green); font-size:1rem; padding:4px 6px; border-radius:6px; }
+    .btn-return:hover { background:var(--green-light); }
+    .round-current-badge { display:inline-block; background:var(--green); color:#fff; border-radius:50px; padding:1px 9px; font-size:.75rem; font-weight:700; margin-left:6px; }
+
     /* ── FILTER / ACTION BARS ── */
     .filter-bar { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; align-items:center; padding:0 16px; }
     .filter-bar input, .filter-bar select {
@@ -271,6 +281,7 @@
 
   <div class="tabs">
     <button class="tab-btn active" data-tab="orders">📋 Objednávky</button>
+    <button class="tab-btn" data-tab="rounds" id="rounds-tab-btn" style="display:none">📚 Historie kol</button>
     <button class="tab-btn" data-tab="products">🛒 Produkty</button>
     <button class="tab-btn" data-tab="blocked">🚫 Blokované IP <span id="blocked-badge" style="display:none;background:#c0392b;color:#fff;border-radius:50px;padding:1px 7px;font-size:.75rem;margin-left:4px"></span></button>
     <button class="tab-btn" data-tab="trash">🗑 Koš <span id="trash-badge" style="display:none;background:#c0392b;color:#fff;border-radius:50px;padding:1px 7px;font-size:.75rem;margin-left:4px"></span></button>
@@ -280,12 +291,14 @@
   <div class="tab-panel active" id="tab-orders">
     <div class="admin-main">
 
+      <div id="round-bar" class="round-bar" style="display:none"></div>
+
       <div class="stats-bar">
         <div class="stat-card"><div class="label">Dnešní objednávky</div><div class="value" id="stat-today">—</div></div>
         <div class="stat-card"><div class="label">Tržba dnes</div><div class="value" id="stat-revenue">—</div></div>
-        <div class="stat-card"><div class="label">Celkem objednávek</div><div class="value" id="stat-total">—</div></div>
+        <div class="stat-card"><div class="label" id="stat-total-label">Celkem objednávek</div><div class="value" id="stat-total">—</div></div>
         <div class="stat-card">
-          <div class="label">Tržba celkem</div>
+          <div class="label" id="stat-revenue-total-label">Tržba celkem</div>
           <div class="value" id="stat-revenue-total">—</div>
           <div class="stat-sub">Produkty: <strong id="stat-revenue-goods">—</strong> · Doprava: <strong id="stat-revenue-delivery">—</strong></div>
         </div>
@@ -309,6 +322,7 @@
           <option value="">Přiřadit kategorii…</option>
           <option value="__none__">— Odebrat kategorii —</option>
         </select>
+        <button class="btn-action" id="bulk-return-btn" onclick="bulkReturnToCurrent()" style="display:none">↩ Vrátit do aktuálního kola</button>
         <button class="btn-action danger" onclick="bulkDelete()">🗑 Smazat vybrané</button>
       </div>
 
@@ -341,6 +355,24 @@
         </table>
       </div>
 
+    </div>
+  </div>
+
+  <!-- ── TAB: ROUNDS HISTORY ── -->
+  <div class="tab-panel" id="tab-rounds">
+    <div class="admin-main">
+      <p style="padding:0 16px;margin:0 0 12px;color:var(--gray-600);font-size:.9rem;line-height:1.5">
+        Každé kolo má svoje objednávky. Klikni na „Zobrazit" a kolo se otevře v záložce Objednávky se stejnou tabulkou, statistikami i tiskem.
+        Odtud můžeš objednávky vrátit do aktuálního kola nebo je smazat do koše.
+      </p>
+      <div class="orders-table-wrap">
+        <table>
+          <thead>
+            <tr><th>Kolo</th><th>Období</th><th>Objednávek</th><th>Tržba</th><th>Akce</th></tr>
+          </thead>
+          <tbody id="rounds-body"><tr><td colspan="5" class="empty-state">Načítám…</td></tr></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -406,6 +438,7 @@
     <button class="modal-close" onclick="closeWhatsNewModal()">✕</button>
     <h3>🆕 Novinky v adminu</h3>
     <ul style="margin:0 0 20px;padding-left:20px;display:flex;flex-direction:column;gap:12px;font-size:.92rem;line-height:1.5;color:var(--gray-800)">
+      <li><strong>🔄 Kola objednávek</strong> — nad statistikami je tlačítko „Uzavřít kolo a začít nové". Objednávky se přesunou do záložky „📚 Historie kol" (nic se nemaže) a začneš s prázdnou tabulkou i statistikami. Staré kolo si tam můžeš kdykoli otevřít, vytisknout úplně stejně jako dřív, objednávky smazat nebo je tlačítkem ↩ vrátit do aktuálního kola.</li>
       <li><strong>📢 Oznámení na hlavní stránce</strong> — nahoře v adminu je tlačítko „📢 Oznámení". Napíšeš text (např. do kdy se objednává) a zaškrtneš „Zobrazovat". Zákazníkům se ukáže v jemně červené liště přes celou šířku pod horním panelem obchodu.</li>
       <li><strong>Rekapitulace a historie pro zákazníky</strong> — po odeslání objednávky zákazník hned vidí číslo objednávky a tlačítko na rekapitulaci. V obchodě přibylo „📋 Moje objednávky" se seznamem objednávek z jeho prohlížeče (bez přihlašování).</li>
       <li><strong>Vlastní tisk s náhledem</strong> — v „🖨 Vytisknout" je nové tlačítko „🧩 Vlastní tisk". Naklikáš si, které části, sloupce a součty chceš tisknout, i velikost písma, a vpravo hned vidíš náhled stránky. Nastavení si prohlížeč zapamatuje.</li>
@@ -676,18 +709,153 @@ async function saveAnnouncement() {
   closeAnnounceModal();
 }
 
+// ── KOLA OBJEDNÁVEK ────────────────────────────────────
+// Záložka Objednávky ukazuje vždy jedno kolo (viewRoundId). Tabulka, statistiky i tisk
+// pracují s allOrders, takže fungují stejně pro aktuální i staré kolo.
+// Když v databázi kola ještě nejsou (roundsEnabled = false), admin funguje jako dřív.
+let allRounds      = [];
+let roundsEnabled  = false;
+let currentRoundId = null;
+let viewRoundId    = null;
+
+async function loadRounds() {
+  const { data, error } = await db.from("rounds").select("*").order("number", { ascending: false });
+  if (error) { roundsEnabled = false; renderRoundBar(); return; }
+  roundsEnabled = true;
+  allRounds = data || [];
+  const open = allRounds.find(r => !r.closed_at);
+  const prevCurrent = currentRoundId;
+  currentRoundId = open ? open.id : null;
+  // Prohlížel aktuální kolo (nebo ještě nic) → zůstaň na aktuálním
+  if (viewRoundId === null || viewRoundId === prevCurrent || !roundById(viewRoundId)) viewRoundId = currentRoundId;
+  document.getElementById("rounds-tab-btn").style.display = "";
+}
+
+function roundById(id) { return allRounds.find(r => r.id === id) || null; }
+function isViewingOldRound() { return roundsEnabled && viewRoundId !== null && viewRoundId !== currentRoundId; }
+
+function fmtDate(d) {
+  return new Date(d).toLocaleDateString("cs-CZ", { day:"numeric", month:"numeric", year:"numeric" });
+}
+function roundPeriod(r) {
+  return r.closed_at ? `${fmtDate(r.started_at)} – ${fmtDate(r.closed_at)}` : `od ${fmtDate(r.started_at)}`;
+}
+
+// Datum do nadpisů tisku: aktuální kolo = dnešní datum, staré kolo = jeho období
+function printDateLabel() {
+  const today = new Date().toLocaleDateString("cs-CZ", { day:"2-digit", month:"2-digit", year:"numeric" });
+  const r = roundsEnabled ? roundById(viewRoundId) : null;
+  if (!r) return today;
+  return isViewingOldRound() ? `Kolo ${r.number} (${roundPeriod(r)})` : `Kolo ${r.number} — ${today}`;
+}
+
+function renderRoundBar() {
+  const bar = document.getElementById("round-bar");
+  document.getElementById("stat-total-label").textContent = roundsEnabled ? "Objednávek v kole" : "Celkem objednávek";
+  document.getElementById("stat-revenue-total-label").textContent = roundsEnabled ? "Tržba v kole" : "Tržba celkem";
+  if (!roundsEnabled) { bar.style.display = "none"; return; }
+  const r = roundById(viewRoundId);
+  bar.style.display = "";
+  if (isViewingOldRound()) {
+    bar.className = "round-bar is-old";
+    bar.innerHTML = `
+      <span class="round-title">📚 Prohlížíš uzavřené Kolo ${r ? r.number : "?"}</span>
+      <span class="round-sub">${r ? roundPeriod(r) : ""} · tisk i tabulka fungují stejně · ↩ vrátí objednávku do aktuálního kola</span>
+      <span class="round-actions"><button class="btn-action" onclick="viewRound(currentRoundId)">← Zpět na aktuální kolo</button></span>`;
+  } else {
+    bar.className = "round-bar";
+    bar.innerHTML = `
+      <span class="round-title">🔄 ${r ? `Kolo ${r.number}` : "Nové kolo"}</span>
+      <span class="round-sub">${r ? `aktuální · ${roundPeriod(r)}` : "aktuální"}</span>
+      <span class="round-actions"><button class="btn-action" id="new-round-btn" onclick="startNewRound()">Uzavřít kolo a začít nové</button></span>`;
+  }
+}
+
+async function viewRound(id) {
+  viewRoundId = id;
+  document.querySelector('.tab-btn[data-tab="orders"]').click();
+  await loadOrders();
+}
+
+async function startNewRound() {
+  const r = roundById(currentRoundId);
+  const n = allOrders.length;
+  const sum = allOrders.reduce((s, o) => s + (o.total_price || 0), 0);
+  const name = r ? `Kolo ${r.number}` : "aktuální kolo";
+  const next = r ? `Kolo ${r.number + 1}` : "nové kolo";
+  if (!confirm(`Uzavřít ${name} (${n} objednávek, ${sum.toLocaleString("cs-CZ")} Kč) a začít ${next}?\n\n` +
+               `Objednávky se přesunou do záložky „Historie kol". Nic se nemaže — kolo si tam můžeš kdykoli otevřít, vytisknout nebo objednávky vrátit zpět.`)) return;
+  const btn = document.getElementById("new-round-btn");
+  if (btn) btn.disabled = true;
+  const { error } = await db.rpc("start_new_round");
+  if (error) { alert("Chyba: " + error.message); if (btn) btn.disabled = false; return; }
+  viewRoundId = null;
+  await loadRounds();
+  await loadOrders();
+}
+
+async function returnToCurrent(ids) {
+  if (!currentRoundId) { alert("Není otevřené žádné aktuální kolo."); return; }
+  const cur = roundById(currentRoundId);
+  if (!confirm(ids.length === 1
+      ? `Vrátit objednávku do aktuálního kola (Kolo ${cur.number})?`
+      : `Vrátit ${ids.length} objednávek do aktuálního kola (Kolo ${cur.number})?`)) return;
+  const { error } = await db.from("orders").update({ round_id: currentRoundId }).in("id", ids);
+  if (error) { alert("Chyba: " + error.message); return; }
+  allOrders = allOrders.filter(o => !ids.includes(o.id));
+  ids.forEach(id => selectedIds.delete(id));
+  updateActionBar();
+  updateStats(allOrders);
+  renderOrdersTable();
+}
+
+function bulkReturnToCurrent() {
+  if (selectedIds.size) returnToCurrent([...selectedIds]);
+}
+
+async function loadRoundsHistory() {
+  const tbody = document.getElementById("rounds-body");
+  tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Načítám…</td></tr>`;
+  await loadRounds();
+  const { data, error } = await db.from("orders").select("round_id,total_price");
+  if (error) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="color:#c0392b">Chyba: ${esc(error.message)}</td></tr>`;
+    return;
+  }
+  const stats = {};
+  (data || []).forEach(o => {
+    const s = stats[o.round_id] || (stats[o.round_id] = { n: 0, sum: 0 });
+    s.n++; s.sum += o.total_price || 0;
+  });
+  if (!allRounds.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Zatím žádná kola</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = allRounds.map(r => {
+    const s = stats[r.id] || { n: 0, sum: 0 };
+    const isCur = r.id === currentRoundId;
+    return `<tr>
+      <td style="font-weight:700;white-space:nowrap">Kolo ${r.number}${isCur ? '<span class="round-current-badge">aktuální</span>' : ""}</td>
+      <td style="white-space:nowrap">${roundPeriod(r)}</td>
+      <td>${s.n}</td>
+      <td style="font-weight:700;white-space:nowrap">${s.sum.toLocaleString("cs-CZ")} Kč</td>
+      <td><button class="btn-action" onclick="viewRound(${r.id})">Zobrazit</button></td>
+    </tr>`;
+  }).join("");
+}
+
 // ── LOGIN (Supabase Auth) ──────────────────────────────
 function enterAdmin() {
   document.getElementById("pin-overlay").style.display = "none";
   document.getElementById("admin-content").style.display = "block";
   document.getElementById("header-print").style.display = "";
-  Promise.all([loadGroups(), loadStatuses(), loadShopSettings()]).then(loadOrders);
+  Promise.all([loadGroups(), loadStatuses(), loadShopSettings(), loadRounds()]).then(loadOrders);
   maybeShowWhatsNew();
 }
 
 // ── WHAT'S NEW ──────────────────────────────────────────
 // Zvyš toto číslo při každé nové sadě novinek — modal se pak ukáže znovu všem adminům.
-const WHATSNEW_VERSION = "4";
+const WHATSNEW_VERSION = "5";
 
 function maybeShowWhatsNew() {
   const seen = localStorage.getItem("admin_whatsnew_seen");
@@ -749,11 +917,13 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     if (currentTab === "products" && !allProducts.length) loadProductsList();
     if (currentTab === "blocked") loadBlockedIps();
     if (currentTab === "trash") loadTrash();
+    if (currentTab === "rounds") loadRoundsHistory();
   });
 });
 
 function refreshCurrentTab() {
-  if (currentTab === "orders") Promise.all([loadGroups(), loadStatuses()]).then(loadOrders);
+  if (currentTab === "orders") Promise.all([loadGroups(), loadStatuses(), loadRounds()]).then(loadOrders);
+  else if (currentTab === "rounds") loadRoundsHistory();
   else if (currentTab === "products") loadProductsList();
   else if (currentTab === "blocked") loadBlockedIps();
   else if (currentTab === "trash") loadTrash();
@@ -922,7 +1092,11 @@ async function loadOrders() {
     `<tr><td colspan="12" class="empty-state">Načítám…</td></tr>`;
 
   const [ordersRes, ipsRes, blockedRes] = await Promise.all([
-    db.from("orders").select("*").order("created_at", { ascending: false }),
+    roundsEnabled
+      ? (viewRoundId
+          ? db.from("orders").select("*").eq("round_id", viewRoundId).order("created_at", { ascending: false })
+          : db.from("orders").select("*").is("round_id", null).order("created_at", { ascending: false }))
+      : db.from("orders").select("*").order("created_at", { ascending: false }),
     db.from("order_ips").select("order_id, ip, user_agent"),
     db.from("blocked_ips").select("ip"),
   ]);
@@ -943,6 +1117,7 @@ async function loadOrders() {
   selectedIds.clear();
   updateActionBar();
   updateStats(allOrders);
+  renderRoundBar();
   renderOrdersTable();
 }
 
@@ -1020,6 +1195,7 @@ function orderRowHTML(o) {
       </td>
       <td data-column="ip" class="no-print">${ipCell}</td>
       <td data-column="akce">
+        ${isViewingOldRound() ? `<button class="btn-return" onclick="returnToCurrent(['${o.id}'])" title="Vrátit do aktuálního kola">↩</button>` : ""}
         <button class="btn-trash" onclick="deleteSingleOrder('${o.id}')" title="Smazat">🗑</button>
       </td>
     </tr>`;
@@ -1243,7 +1419,7 @@ document.getElementById("print-modal").addEventListener("click", function(e) {
 });
 
 function allOrdersHTML(pageBreak) {
-  const today = new Date().toLocaleDateString("cs-CZ", { day:"2-digit", month:"2-digit", year:"numeric" });
+  const today = printDateLabel();
   const segments = window._printSegments || [];
 
   let body = "";
@@ -1273,13 +1449,13 @@ function printAllOrders() {
 }
 
 function printGoodsSummary() {
-  const today = new Date().toLocaleDateString("cs-CZ", { day:"2-digit", month:"2-digit", year:"numeric" });
+  const today = printDateLabel();
   const orders = window._printOrdersToUse || [];
   doPrint(goodsSummaryHTML(orders, `Souhrn objednaného zboží — ${today}`, false, true));
 }
 
 function allCategorySummariesHTML(pageBreakFirst) {
-  const today = new Date().toLocaleDateString("cs-CZ", { day:"2-digit", month:"2-digit", year:"numeric" });
+  const today = printDateLabel();
   const segments = window._printSegments || [];
   if (!segments.length) {
     return `<div class="print-section-2"${pageBreakFirst ? ' style="page-break-before:always"' : ""}><h2>Souhrn zboží po kategoriích — ${today}</h2><p>Žádné objednávky</p></div>`;
@@ -1294,7 +1470,7 @@ function printAllCategorySummaries() {
 }
 
 function printEverything() {
-  const today = new Date().toLocaleDateString("cs-CZ", { day:"2-digit", month:"2-digit", year:"numeric" });
+  const today = printDateLabel();
   const orders = window._printOrdersToUse || [];
   const html =
     allOrdersHTML(false) +
@@ -1571,7 +1747,7 @@ function cpGoodsTable(orders, footer, extras) {
 function customPrintBody() {
   const c = cprint;
   const orders = cpOrders();
-  const date = new Date().toLocaleDateString("cs-CZ", { day:"2-digit", month:"2-digit", year:"numeric" });
+  const date = printDateLabel();
   const head = t => `${esc(c.title)}${c.title ? " — " : ""}${t}${c.showDate ? ` — ${date}` : ""}`;
   const parts = [];
   const push = (html, size) => parts.push({ html, size });
@@ -1705,6 +1881,7 @@ function updateActionBar() {
   const count = selectedIds.size;
   bar.classList.toggle("visible", count > 0);
   document.getElementById("sel-count").textContent = `Vybráno: ${count}`;
+  document.getElementById("bulk-return-btn").style.display = isViewingOldRound() ? "" : "none";
 }
 
 async function bulkAssignGroup() {
@@ -1864,6 +2041,9 @@ async function restoreOrder(id, btn) {
   allDeletedOrders = allDeletedOrders.filter(x => x.id !== id);
   renderTrashTable();
   updateTrashBadge();
+
+  const r = roundById(order.round_id);
+  if (r && r.closed_at) alert(`Objednávka se vrátila do Kola ${r.number}. Najdeš ji v záložce 📚 Historie kol.`);
 
   if (currentTab === "orders") {
     Promise.all([loadGroups(), loadStatuses()]).then(loadOrders);

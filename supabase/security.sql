@@ -182,6 +182,7 @@ begin
   new.status       := 'new';
   new.status_id    := null;
   new.group_id     := null;
+  new.round_id     := null;  -- doplní trigger set_order_round (viz rounds.sql — spustit dřív než tento soubor)
   new.order_number := null;  -- přidělí trigger_set_order_number
   new.created_at   := now();
   -- Token si generuje prohlížeč (crypto.randomUUID), aby hned po odeslání znal odkaz na rekapitulaci
