@@ -210,13 +210,13 @@ body.adm-new .m-cards-head { display: flex !important; align-items: center; just
   .m-side-nav svg { width: 20px; height: 20px; flex-shrink: 0; }
   .m-side-nav .m-count { margin-left: auto; }
 
-  body.adm-new .admin-main { padding: 20px 24px 32px; max-width: 1500px; }
+  body.adm-new .admin-main { padding: 20px 24px 32px; }
   body.adm-new .round-bar { margin: 0 0 14px; }
   body.adm-new .stats-bar { padding: 0; margin-bottom: 16px; gap: 12px; }
   body.adm-new .stat-card { padding: 14px 18px; }
   body.adm-new .stat-card .value { font-size: 1.5rem; }
   body.adm-new .filter-bar { padding: 0; margin-bottom: 14px; }
-  body.adm-new .filter-bar .col-toggle-wrap { display: none; }
+  body.adm-new .filter-bar .col-toggle-wrap { margin-left: auto; }
   body.adm-new .filter-bar input[type="text"] { max-width: 480px; }
   body.adm-new .m-cards-head { padding: 0 0 8px; }
   body.adm-new .m-cards.is-rows { display: block !important; padding: 0; }
@@ -233,7 +233,6 @@ body.adm-new .m-cards-head { display: flex !important; align-items: center; just
   .m-rows { background: #fff; border: 1px solid var(--gray-200); border-radius: 12px; overflow: hidden; }
   .m-row {
     display: grid; align-items: center; column-gap: 14px;
-    grid-template-columns: 22px 44px 92px minmax(150px, 1.1fr) minmax(200px, 2.4fr) 86px 130px 130px 12px;
     padding: 9px 16px; border-bottom: 1px solid #efefeb; cursor: pointer; font-size: .9rem; transition: background .1s;
   }
   .m-row:last-child { border-bottom: none; }
@@ -258,7 +257,11 @@ body.adm-new .m-cards-head { display: flex !important; align-items: center; just
   .m-row-head .c-items { overflow: visible; }
   .m-row .c-total { font-weight: 800; text-align: right; white-space: nowrap; }
   .m-row-head .c-total { text-align: right; }
-  .m-row .c-group, .m-row .c-status { min-width: 0; overflow: hidden; }
+  .m-row > * { min-width: 0; }
+  .m-row .c-badge { min-width: 0; overflow: hidden; display: block; }
+  .m-row .c-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .m-row .c-note { color: var(--gray-600); }
+  .m-row .c-acts { display: flex; gap: 2px; }
   .m-row .group-badge, .m-row .status-badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
   .m-row .c-chev { color: var(--gray-400); font-size: 1.1rem; }
   .m-note-dot { margin-right: 6px; }

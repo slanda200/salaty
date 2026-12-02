@@ -61,12 +61,22 @@
 
   // ── Kartičky objednávek (ze stejných dat a stejného hledání/řazení jako tabulka) ──
   // ── PC: objednávky v řádcích (jedna objednávka = jeden řádek), klik = detail ──
-  const SORT_COLS = [
-    // [klíč pro řazení (stejný jako ve staré tabulce), popisek, třída]
-    ["idx", "#", "c-num"], ["created_at", "Čas", "c-time"], ["name", "Jméno", "c-name"],
-    [null, "Položky", "c-items"], ["total_price", "Celkem", "c-total"],
-    ["group", "Kategorie", "c-group"], [null, "Status", "c-status"],
+  // Sloupce řádku = stejné klíče jako „⚙ Sloupce" ve staré tabulce (COLUMNS / colVisibility v admin.html)
+  // [klíč, popisek, šířka v mřížce, klíč pro řazení nebo null]
+  const ROW_COLS = [
+    ["num",       "#",         "44px",                     "idx"],
+    ["cas",       "Čas",       "100px",                    "created_at"],
+    ["jmeno",     "Jméno",     "minmax(130px, 1fr)",       "name"],
+    ["telefon",   "Telefon",   "minmax(120px, 0.8fr)",     null],
+    ["polozky",   "Položky",   "minmax(200px, 2.4fr)",     null],
+    ["celkem",    "Celkem",    "86px",                     "total_price"],
+    ["poznamka",  "Poznámka",  "minmax(120px, 1fr)",       null],
+    ["kategorie", "Kategorie", "130px",                    "group"],
+    ["status",    "Status",    "130px",                    null],
+    ["ip",        "IP",        "150px",                    null],
+    ["akce",      "Akce",      "64px",                     null],
   ];
+  const colOn = key => typeof colVisibility === "undefined" || colVisibility[key] !== false;
 
   // Stejné řazení jako kliknutí na hlavičku staré tabulky (vzestupně → sestupně → vypnuto)
   window.mSort = function (col) {
@@ -78,38 +88,58 @@
     renderOrdersTable();
   };
 
+  function rowCell(key, o) {
+    const group = groupById(o.group_id);
+    const status = statusById(o.status_id);
+    const ip = orderIpMap[o.id] && orderIpMap[o.id].ip;
+    const blocked = ip && blockedIpSet.has(ip);
+    const items = itemsOf(o).map(it => `${esc(it.name)}${it.variant ? ` (${esc(it.variant)})` : ""} ×${esc(it.qty)}`).join(", ");
+    const dt = new Date(o.created_at);
+    const stop = 'onclick="event.stopPropagation()"';
+    switch (key) {
+      case "num": return `<span class="c-num">${o.order_number ?? "—"}</span>`;
+      case "cas": return `<span class="c-time">${dt.toLocaleDateString("cs-CZ", { day: "2-digit", month: "2-digit" })} <small>${dt.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}</small></span>`;
+      case "jmeno": return `<span class="c-name"><strong>${esc(o.first_name)} ${esc(o.last_name)}</strong>${colOn("telefon") ? "" : `<small>${esc(o.phone || "")}</small>`}</span>`;
+      case "telefon": return `<span class="c-name"><span class="c-ellipsis">${esc(o.phone || "—")}</span>${o.email ? `<small>${esc(o.email)}</small>` : ""}</span>`;
+      case "polozky": return `<span class="c-items" title="${items}">${o.note && !colOn("poznamka") ? `<span class="m-note-dot" title="${esc(o.note)}">📝</span>` : ""}${items || "—"}</span>`;
+      case "celkem": return `<span class="c-total">${o.total_price} Kč</span>`;
+      case "poznamka": return `<span class="c-ellipsis c-note" title="${esc(o.note)}">${o.note ? esc(o.note) : `<span class="m-dash">—</span>`}</span>`;
+      case "kategorie": return `<span class="c-badge">${group ? `<span class="group-badge" style="background:${group.color}">${group.name}</span>` : `<span class="m-dash">—</span>`}</span>`;
+      case "status": return `<span class="c-badge">${status ? `<span class="status-badge" style="background:${status.color}">${status.name}</span>` : `<span class="m-dash">—</span>`}</span>`;
+      case "ip":
+        if (!ip) return `<span class="m-dash">—</span>`;
+        return `<span class="ip-cell" ${stop}><span class="ip-text" title="${esc(orderIpMap[o.id].user_agent)}">${esc(ip)}</span>${blocked
+          ? `<span class="ip-blocked-badge">🚫</span>`
+          : `<button class="btn-block" data-ip="${esc(ip)}" onclick="blockIp(this.dataset.ip)" title="Blokovat IP">🚫</button>`}</span>`;
+      case "akce": return `<span class="c-acts" ${stop}>${isViewingOldRound() ? `<button class="btn-return" onclick="returnToCurrent(['${o.id}'])" title="Vrátit do aktuálního kola">↩</button>` : ""}<button class="btn-trash" onclick="deleteSingleOrder('${o.id}')" title="Smazat">🗑</button></span>`;
+    }
+    return "";
+  }
+
   function renderOrderRows(list) {
     const box = document.getElementById("m-cards");
+    const cols = ROW_COLS.filter(([key]) => colOn(key));
+    const template = ["22px", ...cols.map(c => c[2]), "12px"].join(" ");
     const allSel = list.length > 0 && list.every(o => selectedIds.has(o.id));
-    const head = SORT_COLS.map(([col, label, cls]) => {
-      if (!col) return `<span class="${cls}">${label}</span>`;
-      const arrow = sortState.col === col ? (sortState.dir === "asc" ? " ↑" : " ↓") : "";
-      return `<button type="button" class="${cls} m-sort${arrow ? " on" : ""}" onclick="mSort('${col}')">${label}${arrow}</button>`;
+    const head = cols.map(([key, label, , sortCol]) => {
+      if (!sortCol) return `<span>${label}</span>`;
+      const arrow = sortState.col === sortCol ? (sortState.dir === "asc" ? " ↑" : " ↓") : "";
+      return `<button type="button" class="m-sort${arrow ? " on" : ""}${key === "celkem" ? " c-total" : ""}" onclick="mSort('${sortCol}')">${label}${arrow}</button>`;
     }).join("");
     const rows = list.map(o => {
-      const group = groupById(o.group_id);
-      const status = statusById(o.status_id);
       const ip = orderIpMap[o.id] && orderIpMap[o.id].ip;
       const blocked = ip && blockedIpSet.has(ip);
-      const items = itemsOf(o).map(it => `${esc(it.name)}${it.variant ? ` (${esc(it.variant)})` : ""} ×${esc(it.qty)}`).join(", ");
       const sel = selectedIds.has(o.id);
-      const dt = new Date(o.created_at);
       return `
-        <div class="m-row${sel ? " selected" : ""}${blocked ? " blocked" : ""}" data-id="${o.id}" onclick="mOpenOrder(this.dataset.id)">
+        <div class="m-row${sel ? " selected" : ""}${blocked ? " blocked" : ""}" style="grid-template-columns:${template}" data-id="${o.id}" onclick="mOpenOrder(this.dataset.id)">
           <label class="c-cb" onclick="event.stopPropagation()"><input type="checkbox" aria-label="Vybrat objednávku" ${sel ? "checked" : ""} onchange="toggleSelect('${o.id}', this.checked); mRefresh()" /></label>
-          <span class="c-num">${o.order_number ?? "—"}</span>
-          <span class="c-time">${dt.toLocaleDateString("cs-CZ", { day: "2-digit", month: "2-digit" })} <small>${dt.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}</small></span>
-          <span class="c-name"><strong>${esc(o.first_name)} ${esc(o.last_name)}</strong><small>${esc(o.phone || "")}${blocked ? " · 🚫 IP" : ""}</small></span>
-          <span class="c-items" title="${items}">${o.note ? `<span class="m-note-dot" title="${esc(o.note)}">📝</span>` : ""}${items || "—"}</span>
-          <span class="c-total">${o.total_price} Kč</span>
-          <span class="c-group">${group ? `<span class="group-badge" style="background:${group.color}">${group.name}</span>` : `<span class="m-dash">—</span>`}</span>
-          <span class="c-status">${status ? `<span class="status-badge" style="background:${status.color}">${status.name}</span>` : `<span class="m-dash">—</span>`}</span>
+          ${cols.map(([key]) => rowCell(key, o)).join("")}
           <span class="c-chev">›</span>
         </div>`;
     }).join("");
     box.innerHTML = `
       <div class="m-rows">
-        <div class="m-row m-row-head">
+        <div class="m-row m-row-head" style="grid-template-columns:${template}">
           <label class="c-cb" title="Vybrat vše"><input type="checkbox" aria-label="Vybrat vše" ${allSel ? "checked" : ""} onchange="mToggleSelectAll()" /></label>
           ${head}<span class="c-chev"></span>
         </div>
@@ -123,14 +153,14 @@
     box.classList.toggle("is-rows", isWide());
     if (isWide()) {
       const list = applySortToOrders(getFilteredOrders());
-      document.getElementById("m-cards-head").innerHTML = `<span>${list.length} objednávek · kliknutím na řádek otevřeš detail</span>`;
+      document.getElementById("m-cards-head").innerHTML = `<span>${objCount(list.length)} · kliknutím na řádek otevřeš detail</span>`;
       renderOrderRows(list);
       return;
     }
     const list = applySortToOrders(getFilteredOrders());
     const head = document.getElementById("m-cards-head");
     const allSel = list.length && list.every(o => selectedIds.has(o.id));
-    head.innerHTML = `<span>${list.length} objednávek</span>
+    head.innerHTML = `<span>${objCount(list.length)}</span>
       ${list.length ? `<button type="button" onclick="mToggleSelectAll()">${allSel ? "Zrušit výběr" : "Vybrat vše"}</button>` : ""}`;
 
     if (!list.length) { box.innerHTML = `<div class="m-empty">Žádné objednávky</div>`; return; }
@@ -502,6 +532,7 @@
     after("updateOrdersToggleBtn", renderPills);
     after("updateAnnounceBtn", renderPills);
     after("loadRounds", syncNav);
+    after("onColToggle", renderOrderCards);
     after("enterAdmin", () => { document.body.classList.add("adm-in"); renderSide(); });
     after("updatePhoneToggleBtn", renderSide);
     after("updateOrdersToggleBtn", renderSide);

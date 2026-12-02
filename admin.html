@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Saláty od Kašši – Admin</title>
-  <link rel="stylesheet" href="style.css?v=7" />
-  <link rel="stylesheet" href="admin-mobile.css?v=4" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="admin-mobile.css?v=5" />
   <style>
     /* ── TABS ── */
     .tabs { display:flex; border-bottom:2px solid var(--gray-200); background:#fff; padding:0 24px; }
@@ -269,7 +270,7 @@
   <header class="admin-header">
     <div style="display:flex;align-items:center;gap:16px">
       <a href="index.html" class="btn-outline" style="opacity:.75;font-size:.85rem;padding:6px 14px;text-decoration:none">← Hlavní stránka</a>
-      <h1>🥗 Saláty od Kašši — Admin</h1>
+      <h1 class="admin-title"><img src="favicon.svg" alt="" width="30" height="30" /> Saláty od Kašši — Admin</h1>
     </div>
     <div class="admin-actions">
       <button class="btn-outline" onclick="openWhatsNewModal()">🆕 Novinky</button>
@@ -448,6 +449,11 @@
     <div class="wn-list">
       <div class="wn-date">2. 12. 2026</div>
       <ul class="wn-items">
+        <li><strong>💰 Změna ceny se propíše do objednávek</strong> — když v Produktech změníš cenu, upraví se automaticky i ve všech objednávkách aktuálního kola (položka i celková cena). Admin ti ukáže, kolika objednávek se to týkalo, ať případný rozdíl dorovnáš.</li>
+        <li><strong>🛒 Košík má vždy aktuální ceny</strong> — při otevření košíku se ceny načtou znovu z nabídky. Když se cena změnila nebo produkt už není v nabídce, zákazník to uvidí ve žlutém upozornění. Kontrola proběhne ještě jednou těsně před odesláním.</li>
+        <li><strong>🖨 Tisk</strong> — v tisku „Všechny objednávky“ je teď skutečné číslo objednávky (stejně jako ve vlastním tisku). Počty se píšou správně česky (1 objednávka, 2 objednávky, 5 objednávek). Když má stejné zboží v různých objednávkách jinou cenu, souhrn to spočítá správně a u ceny napíše „různé“.</li>
+        <li><strong>🥗 Logo</strong> — web má vlastní ikonku (miska se salátem) v záložce prohlížeče, v horní liště obchodu i v adminu.</li>
+        <li><strong>⚙ Sloupce i v novém vzhledu</strong> — tlačítko „⚙ Sloupce“ vedle hledání zase funguje: vybereš, které sloupce chceš vidět (#, čas, jméno, telefon, položky, celkem, poznámka, kategorie, status, IP, akce). Nastavení je společné se starým vzhledem. Admin je teď na počítači roztažený přes celé okno.</li>
         <li><strong>🖥 Úprava vzhledu na počítači</strong> — vrátila se horní lišta se všemi tlačítky (Vytisknout, Oznámení, Vypnout objednávky…), vlevo zůstaly jen stránky (Objednávky, Historie kol, Produkty, Blokované IP, Koš) a objednávky jsou zase přehledně v řádcích jako dřív. Kliknutím na řádek otevřeš detail, kde jde vše změnit. Řadit jde kliknutím na nadpis sloupce. Zpět na původní vzhled tlačítkem „🖥 Starý vzhled“.</li>
         <li><strong>🏷 Kategorie jedním kliknutím</strong> — v detailu objednávky jsou kategorie zákazníka hned jako tlačítka, stejně jako statusy.</li>
         <li><strong>🆕 Tlačítko Novinky</strong> — tyto novinky si teď kdykoli otevřeš tlačítkem „🆕 Novinky“ nahoře v adminu. U každé je datum, kdy přibyla.</li>
@@ -598,6 +604,15 @@ function esc(v) {
   return String(v ?? "").replace(/[&<>"']/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
+
+// Správný tvar slova podle počtu: 1 objednávka, 2–4 objednávky, 5+ objednávek
+function plural(n, one, few, many) {
+  const a = Math.abs(n);
+  return a === 1 ? one : (a >= 2 && a <= 4) ? few : many;
+}
+const objCount = n => `${n} ${plural(n, "objednávka", "objednávky", "objednávek")}`;      // kolik? (1. pád)
+const objCountAcc = n => `${n} ${plural(n, "objednávku", "objednávky", "objednávek")}`;  // koho, co? (4. pád)
+const objCountGen = n => `${n} ${n === 1 ? "objednávky" : "objednávek"}`;                // do koho, čeho? (2. pád)
 
 let allOrders     = [];
 let allGroups     = [];
@@ -802,7 +817,7 @@ async function startNewRound() {
   const sum = allOrders.reduce((s, o) => s + (o.total_price || 0), 0);
   const name = r ? `Kolo ${r.number}` : "aktuální kolo";
   const next = r ? `Kolo ${r.number + 1}` : "nové kolo";
-  if (!confirm(`Uzavřít ${name} (${n} objednávek, ${sum.toLocaleString("cs-CZ")} Kč) a začít ${next}?\n\n` +
+  if (!confirm(`Uzavřít ${name} (${objCount(n)}, ${sum.toLocaleString("cs-CZ")} Kč) a začít ${next}?\n\n` +
                `Objednávky se přesunou do záložky „Historie kol". Nic se nemaže — kolo si tam můžeš kdykoli otevřít, vytisknout nebo objednávky vrátit zpět.`)) return;
   const btn = document.getElementById("new-round-btn");
   if (btn) btn.disabled = true;
@@ -818,7 +833,7 @@ async function returnToCurrent(ids) {
   const cur = roundById(currentRoundId);
   if (!confirm(ids.length === 1
       ? `Vrátit objednávku do aktuálního kola (Kolo ${cur.number})?`
-      : `Vrátit ${ids.length} objednávek do aktuálního kola (Kolo ${cur.number})?`)) return;
+      : `Vrátit ${objCountAcc(ids.length)} do aktuálního kola (Kolo ${cur.number})?`)) return;
   const { error } = await db.from("orders").update({ round_id: currentRoundId }).in("id", ids);
   if (error) { alert("Chyba: " + error.message); return; }
   allOrders = allOrders.filter(o => !ids.includes(o.id));
@@ -874,7 +889,7 @@ function enterAdmin() {
 
 // ── WHAT'S NEW ──────────────────────────────────────────
 // Zvyš toto číslo při každé nové sadě novinek — modal se pak ukáže znovu všem adminům.
-const WHATSNEW_VERSION = "9";
+const WHATSNEW_VERSION = "11";
 
 function maybeShowWhatsNew() {
   const seen = localStorage.getItem("admin_whatsnew_seen");
@@ -1353,7 +1368,7 @@ function orderRowHTMLForPrint(o, num) {
     ? o.items.map(it => `${esc(it.name)}${it.variant ? ` (${esc(it.variant)})` : ""} ×${esc(it.qty)}`).join("<br>")
     : "—";
   return `<tr>
-    <td>${num}</td>
+    <td>${o.order_number ?? "—"}</td>
     <td>${esc(o.first_name)} ${esc(o.last_name)}</td>
     <td>${esc(o.phone)}${o.email ? `<div style="font-size:.8rem;color:var(--gray-600)">${esc(o.email)}</div>` : ""}</td>
     <td>${items}</td>
@@ -1370,13 +1385,15 @@ function goodsSummaryHTML(orders, heading, pageBreak, withExtras) {
     if (!Array.isArray(o.items)) return;
     o.items.forEach(it => {
       const key = `${it.name}||${it.variant || ""}`;
-      if (!itemMap[key]) itemMap[key] = { name: it.name, variant: it.variant || "", qty: 0, price: it.price || 0 };
+      if (!itemMap[key]) itemMap[key] = { name: it.name, variant: it.variant || "", qty: 0, price: it.price || 0, sum: 0, prices: new Set() };
       itemMap[key].qty += it.qty || 0;
+      itemMap[key].sum += (it.price || 0) * (it.qty || 0);
+      itemMap[key].prices.add(it.price || 0);
     });
   });
   const summRows = Object.values(itemMap).sort((a, b) => a.name.localeCompare(b.name));
   const totalQty      = summRows.reduce((s, r) => s + r.qty, 0);
-  const totalGoods    = summRows.reduce((s, r) => s + r.qty * r.price, 0);
+  const totalGoods    = summRows.reduce((s, r) => s + r.sum, 0);
   const totalOrders   = orders.length;
   const totalDelivery = totalQty * DELIVERY_PER_ITEM;
   const grandTotal    = orders.reduce((s, o) => s + (o.total_price || 0), 0);
@@ -1397,8 +1414,8 @@ function goodsSummaryHTML(orders, heading, pageBreak, withExtras) {
         <tbody>
           ${summRows.length ? summRows.map(r => `<tr>
             <td>${esc(r.name)}</td><td>${esc(r.variant || "—")}</td>
-            <td>${r.qty} ks</td><td>${r.price} Kč</td>
-            <td><strong>${r.qty * r.price} Kč</strong></td>
+            <td>${r.qty} ks</td><td>${r.prices.size > 1 ? "různé" : `${r.price} Kč`}</td>
+            <td><strong>${r.sum} Kč</strong></td>
           </tr>`).join("") : `<tr><td colspan="5">Žádné objednávky</td></tr>`}
         </tbody>
         <tfoot>
@@ -1454,7 +1471,7 @@ function allOrdersHTML(pageBreak) {
     segments.forEach(seg => {
       body += `
         <div class="category-block">
-          <h3 style="color:${seg.color}">${seg.name} — ${seg.orders.length} objednávek</h3>
+          <h3 style="color:${seg.color}">${seg.name} — ${objCount(seg.orders.length)}</h3>
           <table>${ORDER_THEAD}<tbody>
             ${seg.orders.map((o, i) => orderRowHTMLForPrint(o, seg.orders.length - i)).join("")}
           </tbody></table>
@@ -1925,7 +1942,7 @@ async function bulkAssignGroup() {
 async function bulkDelete() {
   const ids = [...selectedIds];
   if (!ids.length) return;
-  if (!confirm(`Přesunout ${ids.length} objednávek do koše?`)) return;
+  if (!confirm(`Přesunout ${objCountAcc(ids.length)} do koše?`)) return;
   const { error } = await moveOrdersToTrash(ids);
   if (error) { alert("Chyba: " + error.message); return; }
   allOrders = allOrders.filter(x => !ids.includes(x.id));
@@ -2220,11 +2237,18 @@ async function saveProduct(e) {
 
   if (id) {
     // UPDATE
+    const oldName = (allProducts.find(x => x.id === id) || {}).name;
     const { error } = await db.from("products").update(payload).eq("id", id);
-    btn.disabled = false; btn.textContent = "Uložit";
-    if (error) { alert("Chyba při ukládání: " + error.message); return; }
+    if (error) { btn.disabled = false; btn.textContent = "Uložit"; alert("Chyba při ukládání: " + error.message); return; }
     const idx = allProducts.findIndex(x => x.id === id);
     if (idx !== -1) allProducts[idx] = { ...allProducts[idx], ...payload };
+    // Změněná cena se propíše i do objednávek v aktuálním kole (rozdíl si pak vyřeší admin)
+    const changedOrders = await syncActiveRoundPrices(id, oldName, payload.variants);
+    btn.disabled = false; btn.textContent = "Uložit";
+    if (changedOrders) {
+      alert(`Nová cena se propsala i do ${objCountGen(changedOrders)} v aktuálním kole.\n\nPokud už někdo zaplatil starou cenu, rozdíl je potřeba dorovnat.`);
+      loadOrders();
+    }
   } else {
     // INSERT
     const { data, error } = await db.from("products").insert(payload).select().single();
@@ -2236,6 +2260,38 @@ async function saveProduct(e) {
 
   renderProductsTable();
   closeEditModal();
+}
+
+// Projde objednávky aktuálního kola a u daného produktu nastaví aktuální cenu varianty.
+// Celkovou cenu objednávky upraví o rozdíl (doprava se nemění). Vrací počet upravených objednávek.
+async function syncActiveRoundPrices(productId, oldName, variants) {
+  if (!roundsEnabled || !currentRoundId) return 0;
+  const list = Array.isArray(variants) ? variants : [];
+  const { data, error } = await db.from("orders").select("id,items,total_price").eq("round_id", currentRoundId);
+  if (error || !data) return 0;
+  let count = 0;
+  for (const o of data) {
+    let diff = 0;
+    const items = (Array.isArray(o.items) ? o.items : []).map(it => {
+      // starší objednávky nemusí mít productId → poznáme je podle názvu
+      const same = it.productId ? it.productId === productId : (oldName && it.name === oldName);
+      if (!same) return it;
+      let price;
+      if (list.length) {
+        const v = list.find(v => v.label === (it.variant || ""));
+        if (!v) return it;                 // varianta už neexistuje → necháme původní cenu
+        price = Number(v.price) || 0;
+      } else price = 0;
+      const old = Number(it.price) || 0;
+      if (price === old) return it;
+      diff += (price - old) * (Number(it.qty) || 0);
+      return { ...it, price };
+    });
+    if (!diff && !items.some((it, i) => it !== o.items[i])) continue;
+    const { error: upErr } = await db.from("orders").update({ items, total_price: (o.total_price || 0) + diff }).eq("id", o.id);
+    if (!upErr) count++;
+  }
+  return count;
 }
 
 // ── COLUMN VISIBILITY ─────────────────────────────────
@@ -2318,7 +2374,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <div id="print-area"></div>
 
 <!-- Nový mobilní vzhled (jen vzhled, funkce jsou výše). Starý vzhled jde přepnout v menu Více. -->
-<script src="admin-mobile.js?v=4"></script>
+<script src="admin-mobile.js?v=5"></script>
 
 </body>
 </html>

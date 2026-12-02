@@ -4,14 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Košík – Saláty od Kašši</title>
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css?v=8" />
   <script src="theme.js"></script>
 </head>
 <body class="cart">
 
 <nav>
   <div class="nav-inner">
-    <a href="index.html" class="logo">Saláty od Kašši</a>
+    <a href="index.html" class="logo"><img src="favicon.svg" alt="" class="logo-img" width="28" height="28" />Saláty od Kašši</a>
     <div class="nav-right">
       <button class="theme-toggle" id="theme-toggle" title="Přepnout tmavý režim" aria-label="Přepnout tmavý režim">☀</button>
       <a href="moje.html" class="my-orders-btn" title="Moje objednávky">📋 <span class="my-orders-label">Moje objednávky</span></a>
@@ -30,6 +31,7 @@
     <div id="cart-empty" style="display:none" class="empty-state">
       Košík je prázdný. <a href="index.html">Zpět na výběr</a>
     </div>
+    <div id="cart-notice" class="cart-notice" role="status" style="display:none"></div>
     <div id="cart-content">
       <div class="cart-box">
         <div class="cart-items" id="cart-items"></div>
@@ -168,6 +170,44 @@ function removeItem(idx) {
   renderCart();
 }
 
+// ── Aktuální ceny ─────────────────────────────────────
+// Košík je uložený v prohlížeči, takže v něm můžou zůstat staré ceny.
+// Při otevření košíku (a znovu těsně před odesláním) se ceny i názvy načtou z databáze.
+// Vrací true, pokud se v košíku něco změnilo.
+async function refreshCartPrices() {
+  const cart = getCart();
+  if (!cart.length) return false;
+  const ids = [...new Set(cart.map(i => i.productId))];
+  const { data, error } = await db.from("products").select("id,name,variants").in("id", ids);
+  if (error || !data) return false;   // výpadek spojení — necháme košík být, cenu stejně přepočítá databáze
+  const byId = Object.fromEntries(data.map(p => [p.id, p]));
+  const notes = [];
+  const fresh = [];
+  cart.forEach(item => {
+    const p = byId[item.productId];
+    const label = `${item.productName}${item.variant ? ` (${item.variant})` : ""}`;
+    if (!p) { notes.push(`${label} už není v nabídce, odebrali jsme ho z košíku.`); return; }
+    const variants = Array.isArray(p.variants) ? p.variants : [];
+    let price = 0;
+    if (variants.length) {
+      const v = variants.find(v => v.label === item.variant);
+      if (!v) { notes.push(`${label}: tato varianta už není v nabídce, odebrali jsme ji z košíku.`); return; }
+      price = Number(v.price) || 0;
+    }
+    if (price !== item.price) notes.push(`${label}: cena se změnila z ${item.price} Kč na ${price} Kč.`);
+    fresh.push({ ...item, productName: p.name, price });
+  });
+  const changed = notes.length > 0;
+  if (changed) {
+    saveCart(fresh);
+    renderCart();
+    const box = document.getElementById("cart-notice");
+    box.innerHTML = `<strong>Košík jsme aktualizovali podle aktuální nabídky:</strong><ul>${notes.map(n => `<li>${n.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])}</li>`).join("")}</ul>`;
+    box.style.display = "";
+  }
+  return changed;
+}
+
 async function submitOrder(e) {
   e.preventDefault();
   const cart = getCart();
@@ -194,6 +234,14 @@ async function submitOrder(e) {
       document.getElementById("phone").reportValidity();
       return;
     }
+  }
+
+  // Ceny ještě jednou z databáze — kdyby se mezitím změnily, ukaž to zákazníkovi a nech ho potvrdit znovu
+  if (await refreshCartPrices()) {
+    btn.disabled = false;
+    btn.textContent = "Odeslat objednávku";
+    document.getElementById("cart-notice").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
   }
 
   // Zjisti IP
@@ -325,6 +373,7 @@ async function checkShopOpen() {
 
 renderCart();
 checkShopOpen();
+refreshCartPrices();
 </script>
 </body>
 </html>
