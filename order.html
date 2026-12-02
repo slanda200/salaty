@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex" />
   <title>Objednávka – Saláty od Kašši</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
   <script src="theme.js"></script>
 </head>
 <body class="cart">
@@ -15,6 +15,7 @@
     <a href="index.html" class="logo">Saláty od Kašši</a>
     <div class="nav-right">
       <button class="theme-toggle" id="theme-toggle" title="Přepnout tmavý režim" aria-label="Přepnout tmavý režim">☀</button>
+      <a href="moje.html" class="my-orders-btn" title="Moje objednávky">📋 <span class="my-orders-label">Moje objednávky</span></a>
       <a href="cart.html" class="cart-btn">
         🛒 Košík <span class="cart-count" id="cart-count">0</span>
       </a>
@@ -60,6 +61,7 @@
 </main>
 
 <script src="config.js"></script>
+<script src="my-orders.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -123,6 +125,16 @@ async function loadOrder() {
 
   document.getElementById("order-loading").style.display = "none";
   document.getElementById("order-content").style.display = "";
+
+  // Zapamatuj objednávku do „Moje objednávky" v tomto prohlížeči
+  const entry = {
+    number:     o.order_number,
+    created_at: o.created_at,
+    total:      o.total_price,
+    items:      items.map(i => ({ name: i.name, variant: i.variant, qty: i.qty })),
+  };
+  if (getMyOrders().some(x => x.token === token)) updateMyOrder(token, entry);
+  else rememberMyOrder({ token, ...entry });
 }
 
 loadOrder();

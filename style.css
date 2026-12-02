@@ -1328,3 +1328,82 @@ body.shop .flash-toast {
   .badge-new { background: #ffe; border: 1px solid #aaa; }
   .badge-done { background: #efe; border: 1px solid #aaa; }
 }
+
+/* ── Oznámení pod horní lištou (text nastavuje admin) ── */
+.announce-bar {
+  background: #fdecea;
+  border-bottom: 1px solid #f3c4bf;
+  color: #8e2a20;
+  padding: 11px 16px;
+  text-align: center;
+  font-weight: 600;
+  font-size: .97rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .announce-bar {
+  background: #3a1f1c;
+  border-bottom-color: #5a2d28;
+  color: #f2b8b0;
+}
+
+/* ── Odkaz „Moje objednávky" v horní liště ── */
+.my-orders-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 50px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .92rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: border-color .15s, color .15s;
+}
+.my-orders-btn:hover { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 700px) {
+  .my-orders-btn .my-orders-label { display: none; }
+  .my-orders-btn { width: 38px; padding: 0; justify-content: center; }
+  body.shop .nav-inner { column-gap: 8px; }
+  body.shop .nav-right, body.cart .nav-right { gap: 6px; }
+  body.shop .cart-btn, body.cart .cart-btn { padding: 8px 14px; }
+}
+
+/* ── Potvrzení po odeslání + Moje objednávky ── */
+body.cart .confirm-link {
+  display: inline-block;
+  margin-top: 14px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  padding: 11px 22px;
+  border-radius: 50px;
+}
+body.cart .confirm-link:hover { background: var(--accent-dark); }
+body.cart .confirm-number { font-size: 1.05rem; color: var(--ink); margin-top: 4px; }
+
+body.cart .history-list { display: flex; flex-direction: column; gap: 12px; }
+body.cart .history-card {
+  display: block;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--shop-radius);
+  box-shadow: var(--shop-shadow);
+  padding: 16px 18px;
+  color: var(--ink);
+  transition: border-color .15s;
+}
+body.cart a.history-card:hover { border-color: var(--accent); }
+body.cart .history-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+body.cart .history-title { font-weight: 700; }
+body.cart .history-total { font-weight: 700; color: var(--accent); white-space: nowrap; }
+body.cart .history-date { color: var(--ink-soft); font-size: .88rem; margin-top: 2px; }
+body.cart .history-items { color: var(--ink-soft); font-size: .92rem; margin-top: 8px; line-height: 1.45; }
+body.cart .history-card.is-gone { opacity: .6; }
+body.cart .history-gone { color: #c0392b; font-size: .85rem; font-weight: 600; margin-top: 6px; }
+body.cart .history-note { color: var(--ink-soft); font-size: .85rem; margin-top: 18px; line-height: 1.5; }
+body.cart .history-clear { background: none; color: var(--ink-soft); text-decoration: underline; font-size: .85rem; padding: 0; margin-top: 6px; }

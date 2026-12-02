@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Saláty od Kašši</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
   <script src="theme.js"></script>
 </head>
 <body class="shop">
@@ -18,12 +18,15 @@
     </div>
     <div class="nav-right">
       <button class="theme-toggle" id="theme-toggle" title="Přepnout tmavý režim" aria-label="Přepnout tmavý režim">☀</button>
+      <a href="moje.html" class="my-orders-btn" title="Moje objednávky">📋 <span class="my-orders-label">Moje objednávky</span></a>
       <a href="cart.html" class="cart-btn">
         🛒 Košík <span class="cart-count" id="cart-count">0</span>
       </a>
     </div>
   </div>
 </nav>
+
+<div id="announce-bar" class="announce-bar" role="status" style="display:none"></div>
 
 <div id="orders-closed-banner" style="display:none;background:#fff3cd;border-bottom:2px solid #f0ad4e;padding:10px 24px;text-align:center;font-weight:600;color:#856404;font-size:.95rem">
   🚫 Objednávky aktuálně nepřijímáme.
@@ -394,10 +397,15 @@ document.addEventListener("keydown", function(e) {
 
 // ── Init ──────────────────────────────────────────────
 async function checkShopOpen() {
-  const { data } = await db.from("shop_settings").select("orders_enabled").eq("id", 1).single();
+  const { data } = await db.from("shop_settings").select("*").eq("id", 1).single();
   if (data && data.orders_enabled === false) {
     document.getElementById("orders-closed-banner").style.display = "";
   }
+  // Oznámení od admina (textContent = text se zobrazí přesně, jak ho admin napsal)
+  const text = data && data.announcement_enabled ? String(data.announcement || "").trim() : "";
+  const bar = document.getElementById("announce-bar");
+  bar.textContent = text;
+  bar.style.display = text ? "" : "none";
 }
 
 document.getElementById("search").addEventListener("input", function() {

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Moje objednávky – Saláty od Kašši</title>
+  <link rel="stylesheet" href="style.css?v=7" />
+  <script src="theme.js"></script>
+</head>
+<body class="cart">
+
+<nav>
+  <div class="nav-inner">
+    <a href="index.html" class="logo">Saláty od Kašši</a>
+    <div class="nav-right">
+      <button class="theme-toggle" id="theme-toggle" title="Přepnout tmavý režim" aria-label="Přepnout tmavý režim">☀</button>
+      <a href="cart.html" class="cart-btn">
+        🛒 Košík <span class="cart-count" id="cart-count">0</span>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main>
+<div style="max-width:600px;margin:0 auto;padding:40px 20px">
+  <section>
+    <h2>📋 Moje objednávky</h2>
+    <div id="history-empty" class="empty-state" style="display:none">
+      Zatím tu nejsou žádné objednávky.<br>
+      <a href="index.html">Zpět na výběr</a>
+    </div>
+    <div class="history-list" id="history-list"></div>
+    <p class="history-note">
+      Seznam je uložený jen v tomto prohlížeči — na jiném telefonu nebo počítači ho neuvidíte.
+      Objednávku sem přidáte i otevřením odkazu z potvrzovacího e-mailu.<br>
+      <button type="button" class="history-clear" id="history-clear" style="display:none">Vymazat historii z tohoto prohlížeče</button>
+    </p>
+    <a href="index.html" style="display:inline-block;margin-top:16px;color:var(--accent);font-weight:700">← Zpět na výběr</a>
+  </section>
+</div>
+</main>
+
+<script src="config.js"></script>
+<script src="my-orders.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+});
+
+function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+function getCart() {
+  try { return JSON.parse(localStorage.getItem("cart") || "[]"); } catch { return []; }
+}
+document.getElementById("cart-count").textContent =
+  getCart().reduce((s, i) => s + i.quantity, 0);
+
+// gone = objednávka už v databázi není (smazaná adminem)
+function render(gone = new Set()) {
+  const list = getMyOrders().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  document.getElementById("history-empty").style.display = list.length ? "none" : "";
+  document.getElementById("history-clear").style.display = list.length ? "" : "none";
+
+  document.getElementById("history-list").innerHTML = list.map(o => {
+    const date = new Date(o.created_at).toLocaleString("cs-CZ", {
+      day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit",
+    });
+    const items = (o.items || [])
+      .map(i => `${esc(i.name)}${i.variant ? ` (${esc(i.variant)})` : ""} ×${esc(i.qty)}`).join(", ");
+    const isGone = gone.has(o.token);
+    const tag = isGone ? "div" : "a";
+    const href = isGone ? "" : ` href="${esc(myOrderLink(o.token))}"`;
+    return `
+      <${tag} class="history-card${isGone ? " is-gone" : ""}"${href}>
+        <div class="history-head">
+          <span class="history-title">${o.number ? `Objednávka č. ${esc(o.number)}` : "Objednávka"}</span>
+          <span class="history-total">${esc(o.total)} Kč</span>
+        </div>
+        <div class="history-date">${esc(date)}</div>
+        ${items ? `<div class="history-items">${items}</div>` : ""}
+        ${isGone ? `<div class="history-gone">Objednávka byla zrušena</div>` : ""}
+      </${tag}>`;
+  }).join("");
+}
+
+// Dotáhni z databáze aktuální čísla a ceny, zjisti zrušené objednávky
+async function refresh() {
+  const list = getMyOrders();
+  const gone = new Set();
+  await Promise.all(list.map(async o => {
+    const { data, error } = await db.rpc("get_order", { token: o.token });
+    if (error) return;            // výpadek spojení — nech uložené údaje
+    if (!data) { gone.add(o.token); return; }
+    updateMyOrder(o.token, { number: data.order_number, total: data.total_price, created_at: data.created_at });
+  }));
+  render(gone);
+}
+
+document.getElementById("history-clear").addEventListener("click", () => {
+  if (!confirm("Opravdu vymazat historii objednávek z tohoto prohlížeče? Objednávky samotné zůstanou platné.")) return;
+  saveMyOrders([]);
+  render();
+});
+
+render();
+refresh();
+</script>
+</body>
+</html>

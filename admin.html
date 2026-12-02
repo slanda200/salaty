@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Saláty od Kašši – Admin</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
   <style>
     /* ── TABS ── */
     .tabs { display:flex; border-bottom:2px solid var(--gray-200); background:#fff; padding:0 24px; }
@@ -258,6 +258,7 @@
     <div class="admin-actions">
       <button class="btn-outline" onclick="refreshCurrentTab()">↻ Obnovit</button>
       <button class="btn-outline" id="header-print" onclick="printOrders()" style="display:none">🖨 Vytisknout</button>
+      <button class="btn-outline" id="announce-btn" onclick="openAnnounceModal()" title="Text v červené liště na hlavní stránce">📢 Oznámení</button>
       <button class="btn-outline" id="orders-toggle-btn" onclick="toggleOrders()" style="display:none"></button>
       <button class="btn-outline" id="phone-toggle-btn" onclick="togglePhoneRequired()" style="display:none"></button>
       <button class="btn-outline" onclick="logout()">⎋ Odhlásit</button>
@@ -405,6 +406,8 @@
     <button class="modal-close" onclick="closeWhatsNewModal()">✕</button>
     <h3>🆕 Novinky v adminu</h3>
     <ul style="margin:0 0 20px;padding-left:20px;display:flex;flex-direction:column;gap:12px;font-size:.92rem;line-height:1.5;color:var(--gray-800)">
+      <li><strong>📢 Oznámení na hlavní stránce</strong> — nahoře v adminu je tlačítko „📢 Oznámení". Napíšeš text (např. do kdy se objednává) a zaškrtneš „Zobrazovat". Zákazníkům se ukáže v jemně červené liště přes celou šířku pod horním panelem obchodu.</li>
+      <li><strong>Rekapitulace a historie pro zákazníky</strong> — po odeslání objednávky zákazník hned vidí číslo objednávky a tlačítko na rekapitulaci. V obchodě přibylo „📋 Moje objednávky" se seznamem objednávek z jeho prohlížeče (bez přihlašování).</li>
       <li><strong>Vlastní tisk s náhledem</strong> — v „🖨 Vytisknout" je nové tlačítko „🧩 Vlastní tisk". Naklikáš si, které části, sloupce a součty chceš tisknout, i velikost písma, a vpravo hned vidíš náhled stránky. Nastavení si prohlížeč zapamatuje.</li>
       <li><strong>Nové statistiky</strong> — nahoře vidíš dnešní objednávky, tržbu dnes, celkový počet objednávek a celkovou tržbu rozdělenou na produkty a dopravu.</li>
       <li><strong>Vyhledávání na webu</strong> — zákazníci můžou v horní liště obchodu vyhledat konkrétní salát.</li>
@@ -412,6 +415,36 @@
       <li><strong>E-mail zákazníka</strong> — zákazník může v košíku nepovinně vyplnit e-mail. Přijde mu potvrzení objednávky s odkazem na její rekapitulaci. E-mail uvidíš pod telefonem a jde podle něj i hledat.</li>
     </ul>
     <button type="button" class="btn-save" onclick="closeWhatsNewModal()" style="width:100%">Rozumím</button>
+  </div>
+</div>
+
+<!-- ── ANNOUNCEMENT MODAL ── -->
+<div id="announce-modal" class="admin-modal-overlay" style="display:none">
+  <div class="admin-modal-box" style="max-width:560px">
+    <button class="modal-close" onclick="closeAnnounceModal()">✕</button>
+    <h3>📢 Oznámení na hlavní stránce</h3>
+    <p style="font-size:.9rem;color:var(--gray-600);margin:-8px 0 16px;line-height:1.5">
+      Text se zobrazí v jemně červené liště přes celou šířku hned pod horním panelem obchodu (pod vyhledáváním).
+      Hodí se třeba na „Objednávky do čtvrtka 12:00, výdej v pátek".
+    </p>
+    <div class="aform-group">
+      <label for="announce-text">Text oznámení</label>
+      <textarea id="announce-text" maxlength="500" placeholder="Např. Objednávky přijímáme do čtvrtka 12:00, vyzvednutí v pátek ráno." oninput="renderAnnouncePreview()"></textarea>
+      <div style="font-size:.78rem;color:var(--gray-600);text-align:right"><span id="announce-count">0</span>/500</div>
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="announce-enabled" onchange="renderAnnouncePreview()" />
+      <label for="announce-enabled">Zobrazovat na hlavní stránce</label>
+    </div>
+    <div class="aform-group">
+      <label>Náhled</label>
+      <div id="announce-preview" class="announce-bar" style="border-radius:8px;border:1px solid #f3c4bf"></div>
+      <div id="announce-preview-off" style="display:none;font-size:.88rem;color:var(--gray-600);padding:10px;border:1px dashed var(--gray-200);border-radius:8px;text-align:center">Lišta je vypnutá — zákazníci ji neuvidí.</div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-cancel" onclick="closeAnnounceModal()">Zrušit</button>
+      <button type="button" class="btn-save" id="announce-save" onclick="saveAnnouncement()">Uložit</button>
+    </div>
   </div>
 </div>
 
@@ -535,8 +568,10 @@ async function loadShopSettings() {
   if (data) {
     ordersEnabled = data.orders_enabled;
     phoneRequired = data.phone_required !== false;
+    announcement = { text: data.announcement || "", enabled: !!data.announcement_enabled };
     updateOrdersToggleBtn();
     updatePhoneToggleBtn();
+    updateAnnounceBtn();
   }
 }
 
@@ -587,6 +622,60 @@ async function togglePhoneRequired() {
   updatePhoneToggleBtn();
 }
 
+// ── OZNÁMENÍ (lišta na hlavní stránce) ─────────────────
+let announcement = { text: "", enabled: false };
+
+function updateAnnounceBtn() {
+  const btn = document.getElementById("announce-btn");
+  const on = announcement.enabled && announcement.text.trim();
+  btn.textContent = on ? "📢 Oznámení: zapnuto" : "📢 Oznámení";
+  btn.style.background = on ? "#fdecea" : "";
+  btn.style.color = on ? "#8e2a20" : "";
+  btn.style.borderColor = on ? "#f3c4bf" : "";
+}
+
+function openAnnounceModal() {
+  document.getElementById("announce-text").value = announcement.text;
+  document.getElementById("announce-enabled").checked = announcement.enabled;
+  renderAnnouncePreview();
+  document.getElementById("announce-modal").style.display = "flex";
+  document.body.style.overflow = "hidden";
+  document.getElementById("announce-text").focus();
+}
+
+function closeAnnounceModal() {
+  document.getElementById("announce-modal").style.display = "none";
+  document.body.style.overflow = "";
+}
+document.getElementById("announce-modal").addEventListener("click", function(e) {
+  if (e.target === this) closeAnnounceModal();
+});
+
+function renderAnnouncePreview() {
+  const text = document.getElementById("announce-text").value;
+  const enabled = document.getElementById("announce-enabled").checked;
+  document.getElementById("announce-count").textContent = text.length;
+  const prev = document.getElementById("announce-preview");
+  prev.textContent = text.trim() || "(zatím žádný text)";
+  prev.style.display = enabled ? "" : "none";
+  document.getElementById("announce-preview-off").style.display = enabled ? "none" : "";
+}
+
+async function saveAnnouncement() {
+  const text = document.getElementById("announce-text").value.trim();
+  const enabled = document.getElementById("announce-enabled").checked;
+  if (enabled && !text) { alert("Napiš text oznámení, nebo zruš zaškrtnutí „Zobrazovat“."); return; }
+  const btn = document.getElementById("announce-save");
+  btn.disabled = true;
+  const { error } = await db.from("shop_settings")
+    .update({ announcement: text, announcement_enabled: enabled }).eq("id", 1);
+  btn.disabled = false;
+  if (error) { alert("Chyba: " + error.message); return; }
+  announcement = { text, enabled };
+  updateAnnounceBtn();
+  closeAnnounceModal();
+}
+
 // ── LOGIN (Supabase Auth) ──────────────────────────────
 function enterAdmin() {
   document.getElementById("pin-overlay").style.display = "none";
@@ -598,7 +687,7 @@ function enterAdmin() {
 
 // ── WHAT'S NEW ──────────────────────────────────────────
 // Zvyš toto číslo při každé nové sadě novinek — modal se pak ukáže znovu všem adminům.
-const WHATSNEW_VERSION = "3";
+const WHATSNEW_VERSION = "4";
 
 function maybeShowWhatsNew() {
   const seen = localStorage.getItem("admin_whatsnew_seen");

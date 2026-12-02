@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Košík – Saláty od Kašši</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
   <script src="theme.js"></script>
 </head>
 <body class="cart">
@@ -14,6 +14,7 @@
     <a href="index.html" class="logo">Saláty od Kašši</a>
     <div class="nav-right">
       <button class="theme-toggle" id="theme-toggle" title="Přepnout tmavý režim" aria-label="Přepnout tmavý režim">☀</button>
+      <a href="moje.html" class="my-orders-btn" title="Moje objednávky">📋 <span class="my-orders-label">Moje objednávky</span></a>
       <a href="cart.html" class="cart-btn">
         🛒 Košík <span class="cart-count" id="cart-count">0</span>
       </a>
@@ -82,7 +83,10 @@
     <div style="max-width:600px;margin:0 auto;padding:40px 20px">
       <div style="background:var(--green-light);border:2px solid var(--green);border-radius:var(--radius);padding:32px;text-align:center">
         <h3 style="color:var(--green);font-size:1.4rem;margin-bottom:8px">✅ Objednávka odeslána!</h3>
+        <p id="confirmation-number" class="confirm-number" style="display:none"></p>
         <p id="confirmation-email" style="display:none;color:var(--gray-800)"></p>
+        <a id="confirmation-link" class="confirm-link" href="moje.html">📄 Zobrazit rekapitulaci</a>
+        <p style="color:var(--ink-soft);font-size:.88rem;margin-top:12px">Objednávku najdete i později v <a href="moje.html" style="font-weight:700">📋 Moje objednávky</a>.</p>
         <a href="index.html" style="display:inline-block;margin-top:16px;color:var(--green);font-weight:700">← Zpět na výběr</a>
       </div>
     </div>
@@ -92,6 +96,7 @@
 </main>
 
 <script src="config.js"></script>
+<script src="my-orders.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 // Bez přihlášení admina — objednávka se vždy odesílá jako zákazník, aby ji databáze zkontrolovala
@@ -224,6 +229,7 @@ async function submitOrder(e) {
   }));
 
   const newOrderId = crypto.randomUUID();
+  const viewToken  = crypto.randomUUID();  // tajný klíč k rekapitulaci, uloží se i do historie v prohlížeči
   const email = document.getElementById("email").value.trim();
 
   const { error } = await db.from("orders").insert({
@@ -236,6 +242,7 @@ async function submitOrder(e) {
     items,
     total_price: subtotal + delivery,
     status:      "new",
+    view_token:  viewToken,
   });
 
   if (error) {
@@ -260,6 +267,25 @@ async function submitOrder(e) {
     if (mail && mail.sent) {
       const el = document.getElementById("confirmation-email");
       el.textContent = `Potvrzení vám právě letí na ${email}. Pokud ho nevidíte, mrkněte prosím i do spamu.`;
+      el.style.display = "";
+    }
+  }
+
+  // Historie v tomto prohlížeči + číslo objednávky (přidělí ho databáze)
+  rememberMyOrder({
+    token:      viewToken,
+    number:     null,
+    created_at: new Date().toISOString(),
+    total:      subtotal + delivery,
+    items:      items.map(i => ({ name: i.name, variant: i.variant, qty: i.qty })),
+  });
+  document.getElementById("confirmation-link").href = myOrderLink(viewToken);
+  const { data: saved } = await db.rpc("get_order", { token: viewToken });
+  if (saved) {
+    updateMyOrder(viewToken, { number: saved.order_number, total: saved.total_price, created_at: saved.created_at });
+    if (saved.order_number) {
+      const el = document.getElementById("confirmation-number");
+      el.textContent = `Číslo objednávky: ${saved.order_number}`;
       el.style.display = "";
     }
   }

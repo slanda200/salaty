@@ -9,6 +9,9 @@ alter table public.orders add column if not exists email text;
 alter table public.orders add column if not exists view_token uuid not null default gen_random_uuid();
 alter table public.orders add column if not exists email_sent_at timestamptz;
 create unique index if not exists orders_view_token_key on public.orders (view_token);
+-- Oznámení (lišta pod horním panelem obchodu), upravuje se v adminu
+alter table public.shop_settings add column if not exists announcement text not null default '';
+alter table public.shop_settings add column if not exists announcement_enabled boolean not null default false;
 -- Koš kopíruje všechny sloupce objednávky, proto je musí mít taky
 alter table public.deleted_orders add column if not exists email text;
 alter table public.deleted_orders add column if not exists view_token uuid;
@@ -181,7 +184,8 @@ begin
   new.group_id     := null;
   new.order_number := null;  -- přidělí trigger_set_order_number
   new.created_at   := now();
-  new.view_token    := gen_random_uuid();
+  -- Token si generuje prohlížeč (crypto.randomUUID), aby hned po odeslání znal odkaz na rekapitulaci
+  new.view_token    := coalesce(new.view_token, gen_random_uuid());
   new.email_sent_at := null;
   return new;
 end;
