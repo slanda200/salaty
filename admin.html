@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Saláty od Kašši – Admin</title>
   <link rel="stylesheet" href="style.css?v=7" />
-  <link rel="stylesheet" href="admin-mobile.css?v=1" />
+  <link rel="stylesheet" href="admin-mobile.css?v=3" />
   <style>
     /* ── TABS ── */
     .tabs { display:flex; border-bottom:2px solid var(--gray-200); background:#fff; padding:0 24px; }
@@ -14,6 +14,11 @@
     .tab-btn:hover:not(.active) { color:var(--gray-800); }
     .tab-panel { display:none; }
     .tab-panel.active { display:block; }
+
+    /* ── NOVINKY ── */
+    .wn-list { margin:0 0 20px; }
+    .wn-date { display:inline-block; font-size:.78rem; font-weight:800; color:var(--green-dark); background:var(--green-light); border-radius:50px; padding:3px 11px; margin:4px 0 10px; }
+    .wn-items { margin:0 0 18px; padding-left:20px; display:flex; flex-direction:column; gap:12px; font-size:.92rem; line-height:1.5; color:var(--gray-800); }
 
     /* ── KOLA ── */
     .round-bar { display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; margin:0 16px 14px; padding:10px 14px; border-radius:10px; background:var(--green-light); border:1.5px solid #b9e3d3; font-size:.95rem; }
@@ -267,6 +272,7 @@
       <h1>🥗 Saláty od Kašši — Admin</h1>
     </div>
     <div class="admin-actions">
+      <button class="btn-outline" onclick="openWhatsNewModal()">🆕 Novinky</button>
       <button class="btn-outline" onclick="refreshCurrentTab()">↻ Obnovit</button>
       <button class="btn-outline" id="header-print" onclick="printOrders()" style="display:none">🖨 Vytisknout</button>
       <button class="btn-outline" id="announce-btn" onclick="openAnnounceModal()" title="Text v červené liště na hlavní stránce">📢 Oznámení</button>
@@ -435,20 +441,29 @@
 
 <!-- ── WHATS NEW MODAL ── -->
 <div id="whatsnew-modal" class="admin-modal-overlay" style="display:none">
-  <div class="admin-modal-box" style="max-width:480px">
+  <div class="admin-modal-box" style="max-width:560px">
     <button class="modal-close" onclick="closeWhatsNewModal()">✕</button>
     <h3>🆕 Novinky v adminu</h3>
-    <ul style="margin:0 0 20px;padding-left:20px;display:flex;flex-direction:column;gap:12px;font-size:.92rem;line-height:1.5;color:var(--gray-800)">
-      <li><strong>📱 Nový vzhled na mobilu</strong> — na telefonu je admin přehlednější: objednávky jako kartičky, klepnutím se otevře detail (Zavolat, SMS, status, kategorie), dole lišta Objednávky · Kola · Produkty · Tisk · Více. Všechno funguje stejně. Když se ti nebude líbit, v „Více“ je „Přepnout na starý vzhled“ (a zpět tlačítkem „📱 Nový vzhled“). Na počítači se nic nemění.</li>
-      <li><strong>🔄 Kola objednávek</strong> — nad statistikami je tlačítko „Uzavřít kolo a začít nové". Objednávky se přesunou do záložky „📚 Historie kol" (nic se nemaže) a začneš s prázdnou tabulkou i statistikami. Staré kolo si tam můžeš kdykoli otevřít, vytisknout úplně stejně jako dřív, objednávky smazat nebo je tlačítkem ↩ vrátit do aktuálního kola.</li>
-      <li><strong>📢 Oznámení na hlavní stránce</strong> — nahoře v adminu je tlačítko „📢 Oznámení". Napíšeš text (např. do kdy se objednává) a zaškrtneš „Zobrazovat". Zákazníkům se ukáže v jemně červené liště přes celou šířku pod horním panelem obchodu.</li>
-      <li><strong>Rekapitulace a historie pro zákazníky</strong> — po odeslání objednávky zákazník hned vidí číslo objednávky a tlačítko na rekapitulaci. V obchodě přibylo „📋 Moje objednávky" se seznamem objednávek z jeho prohlížeče (bez přihlašování).</li>
-      <li><strong>Vlastní tisk s náhledem</strong> — v „🖨 Vytisknout" je nové tlačítko „🧩 Vlastní tisk". Naklikáš si, které části, sloupce a součty chceš tisknout, i velikost písma, a vpravo hned vidíš náhled stránky. Nastavení si prohlížeč zapamatuje.</li>
-      <li><strong>Nové statistiky</strong> — nahoře vidíš dnešní objednávky, tržbu dnes, celkový počet objednávek a celkovou tržbu rozdělenou na produkty a dopravu.</li>
-      <li><strong>Vyhledávání na webu</strong> — zákazníci můžou v horní liště obchodu vyhledat konkrétní salát.</li>
-      <li><strong>Bezpečnější objednávky</strong> — cenu objednávky teď počítá databáze, takže si ji zákazník nemůže upravit.</li>
-      <li><strong>E-mail zákazníka</strong> — zákazník může v košíku nepovinně vyplnit e-mail. Přijde mu potvrzení objednávky s odkazem na její rekapitulaci. E-mail uvidíš pod telefonem a jde podle něj i hledat.</li>
-    </ul>
+    <!-- Nové novinky přidávej NAHORU (pod nadpis s datem) a zvyš WHATSNEW_VERSION ve skriptu. -->
+    <div class="wn-list">
+      <div class="wn-date">2. 12. 2026</div>
+      <ul class="wn-items">
+        <li><strong>🆕 Tlačítko Novinky</strong> — tyto novinky si teď kdykoli otevřeš tlačítkem „🆕 Novinky“ nahoře v adminu. U každé je datum, kdy přibyla.</li>
+        <li><strong>✨ Nový vzhled i na počítači</strong> — vlevo menu (Objednávky, Historie kol, Produkty, Blokované IP, Koš, Tisk, zapínání objednávek, oznámení…), objednávky jako přehledné kartičky a po kliknutí detail zprava. Funguje všechno stejně. Starý vzhled vrátíš v menu „Přepnout na starý vzhled“, zpět tlačítkem „✨ Nový vzhled“.</li>
+        <li><strong>📱 Nový vzhled na mobilu</strong> — na telefonu je admin přehlednější: objednávky jako kartičky, klepnutím se otevře detail (Zavolat, SMS, status, kategorie), dole lišta Objednávky · Kola · Produkty · Tisk · Více. Všechno funguje stejně. Když se ti nebude líbit, v „Více“ je „Přepnout na starý vzhled“ (a zpět tlačítkem „✨ Nový vzhled“).</li>
+        <li><strong>🔄 Kola objednávek</strong> — nad statistikami je tlačítko „Uzavřít kolo a začít nové“. Objednávky se přesunou do „📚 Historie kol“ (nic se nemaže) a začneš s prázdnou tabulkou i statistikami. Staré kolo si tam můžeš kdykoli otevřít, vytisknout úplně stejně jako dřív, objednávky smazat nebo je tlačítkem ↩ vrátit do aktuálního kola.</li>
+        <li><strong>📢 Oznámení na hlavní stránce</strong> — tlačítkem „📢 Oznámení“ napíšeš text (např. do kdy se objednává) a zaškrtneš „Zobrazovat“. Zákazníkům se ukáže v jemně červené liště přes celou šířku pod horním panelem obchodu.</li>
+        <li><strong>📋 Rekapitulace a historie pro zákazníky</strong> — po odeslání objednávky zákazník hned vidí číslo objednávky a tlačítko na rekapitulaci. V obchodě přibylo „📋 Moje objednávky“ se seznamem objednávek z jeho prohlížeče (bez přihlašování).</li>
+      </ul>
+      <div class="wn-date">5. 10. 2026</div>
+      <ul class="wn-items">
+        <li><strong>Vlastní tisk s náhledem</strong> — v „🖨 Vytisknout“ je tlačítko „🧩 Vlastní tisk“. Naklikáš si, které části, sloupce a součty chceš tisknout, i velikost písma, a vpravo hned vidíš náhled stránky. Nastavení si prohlížeč zapamatuje.</li>
+        <li><strong>Nové statistiky</strong> — nahoře vidíš dnešní objednávky, tržbu dnes, počet objednávek a tržbu rozdělenou na produkty a dopravu.</li>
+        <li><strong>Vyhledávání na webu</strong> — zákazníci můžou v horní liště obchodu vyhledat konkrétní salát.</li>
+        <li><strong>Bezpečnější objednávky</strong> — cenu objednávky počítá databáze, takže si ji zákazník nemůže upravit.</li>
+        <li><strong>E-mail zákazníka</strong> — zákazník může v košíku nepovinně vyplnit e-mail. Přijde mu potvrzení objednávky s odkazem na její rekapitulaci. E-mail uvidíš pod telefonem a jde podle něj i hledat.</li>
+      </ul>
+    </div>
     <button type="button" class="btn-save" onclick="closeWhatsNewModal()" style="width:100%">Rozumím</button>
   </div>
 </div>
@@ -857,11 +872,17 @@ function enterAdmin() {
 
 // ── WHAT'S NEW ──────────────────────────────────────────
 // Zvyš toto číslo při každé nové sadě novinek — modal se pak ukáže znovu všem adminům.
-const WHATSNEW_VERSION = "6";
+const WHATSNEW_VERSION = "8";
 
 function maybeShowWhatsNew() {
   const seen = localStorage.getItem("admin_whatsnew_seen");
   if (seen === WHATSNEW_VERSION) return;
+  document.getElementById("whatsnew-modal").style.display = "flex";
+  document.body.style.overflow = "hidden";
+}
+
+// Tlačítko „🆕 Novinky" — otevře okno kdykoli
+function openWhatsNewModal() {
   document.getElementById("whatsnew-modal").style.display = "flex";
   document.body.style.overflow = "hidden";
 }
@@ -2295,7 +2316,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <div id="print-area"></div>
 
 <!-- Nový mobilní vzhled (jen vzhled, funkce jsou výše). Starý vzhled jde přepnout v menu Více. -->
-<script src="admin-mobile.js?v=1"></script>
+<script src="admin-mobile.js?v=3"></script>
 
 </body>
 </html>

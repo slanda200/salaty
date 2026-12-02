@@ -1,12 +1,12 @@
 // ═══════════════════════════════════════════════════════════
-// Nový mobilní vzhled adminu (jako „nový vzhled" na Steamu — starý jde kdykoli vrátit).
+// Nový vzhled adminu pro mobil i PC (jako „nový vzhled" na Steamu — starý jde kdykoli vrátit).
 //
 // Jen VZHLED: všechna data i akce jdou přes stávající funkce v admin.html
 // (renderOrdersTable, assignStatus, assignGroup, deleteSingleOrder, returnToCurrent,
 // printOrders, toggleOrders, …). Tabulka se dál vykresluje, jen je v novém vzhledu schovaná
 // a místo ní se ze stejných dat kreslí kartičky.
 //
-// Zapnuto: úzká obrazovka (mobil) a admin si nevybral starý vzhled.
+// Zapnuto, pokud si admin nevybral starý vzhled. Mobil/PC rozlišuje jen CSS (admin-mobile.css).
 // Volba se pamatuje v prohlížeči (localStorage "admin_layout" = "new" | "classic").
 // ═══════════════════════════════════════════════════════════
 (function () {
@@ -17,10 +17,9 @@
   function isNew() { return document.body.classList.contains("adm-new"); }
 
   function applyLayout() {
-    const narrow = narrowMQ.matches;
-    const useNew = narrow && layoutChoice() === "new";
+    const useNew = layoutChoice() === "new";
     document.body.classList.toggle("adm-new", useNew);
-    document.body.classList.toggle("adm-classic-narrow", narrow && !useNew);
+    document.body.classList.toggle("adm-classic", !useNew);
     if (!useNew) closeSheet();
     if (useNew) { renderPills(); renderOrderCards(); syncNav(); }
   }
@@ -40,6 +39,8 @@
     products: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>',
     print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
     more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
+    blocked: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
     refresh: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>',
   };
 
@@ -226,15 +227,12 @@
     return b && b.style.display !== "none" ? b.textContent : "";
   }
 
-  function renderMoreSheet() {
+  // Skupiny menu: na mobilu v panelu „Více", na PC v bočním panelu
+  function menuHTML(side) {
     const annOn = announcement.enabled && announcement.text.trim();
     const annText = annOn ? `Zapnuto · „${esc(announcement.text.length > 40 ? announcement.text.slice(0, 40) + "…" : announcement.text)}“` : "Vypnuto";
-    openSheet(`
-      <div class="m-sheet-head">
-        <div class="m-sheet-title">Více</div>
-        <button type="button" class="m-close" aria-label="Zavřít" onclick="mCloseSheet()">✕</button>
-      </div>
-
+    const close = side ? "" : "mCloseSheet(); ";
+    return `
       <div class="m-label">Obchod</div>
       <div class="m-group">
         <button type="button" class="m-item" onclick="mToggle('orders')">
@@ -247,8 +245,8 @@
             <span class="m-item-sub">${phoneRequired ? "Telefon je v košíku povinný" : "Telefon je nepovinný"}</span></span>
           <span class="m-switch ${phoneRequired ? "on" : ""}" aria-hidden="true"></span>
         </button>
-        <button type="button" class="m-item" onclick="mCloseSheet(); openAnnounceModal()">
-          <span class="m-item-main"><span class="m-item-title">📢 Oznámení na hlavní stránce</span>
+        <button type="button" class="m-item" onclick="${close}openAnnounceModal()">
+          <span class="m-item-main"><span class="m-item-title">📢 Oznámení</span>
             <span class="m-item-sub ${annOn ? "warn" : ""}">${annText}</span></span>
           <span class="m-chev">›</span>
         </button>
@@ -256,14 +254,15 @@
 
       <div class="m-label">Správa</div>
       <div class="m-group">
-        <button type="button" class="m-item" onclick="mCloseSheet(); openGroupsModal()">
+        <button type="button" class="m-item" onclick="${close}openGroupsModal()">
           <span class="m-item-main"><span class="m-item-title">🏷 Kategorie zákazníků</span></span>
           <span class="m-item-meta">${allGroups.length}</span><span class="m-chev">›</span>
         </button>
-        <button type="button" class="m-item" onclick="mCloseSheet(); openStatusesModal()">
+        <button type="button" class="m-item" onclick="${close}openStatusesModal()">
           <span class="m-item-main"><span class="m-item-title">🔖 Statusy objednávek</span></span>
           <span class="m-item-meta">${allStatuses.length}</span><span class="m-chev">›</span>
         </button>
+        ${side ? "" : `
         <button type="button" class="m-item" onclick="mGoTab('blocked')">
           <span class="m-item-main"><span class="m-item-title">🚫 Blokované IP</span></span>
           <span class="m-item-meta">${badgeText("blocked-badge")}</span><span class="m-chev">›</span>
@@ -271,8 +270,8 @@
         <button type="button" class="m-item" onclick="mGoTab('trash')">
           <span class="m-item-main"><span class="m-item-title">🗑 Koš</span></span>
           <span class="m-item-meta">${badgeText("trash-badge")}</span><span class="m-chev">›</span>
-        </button>
-        <button type="button" class="m-item" onclick="mCloseSheet(); refreshCurrentTab()">
+        </button>`}
+        <button type="button" class="m-item" onclick="${close}refreshCurrentTab()">
           <span class="m-item-main"><span class="m-item-title">↻ Obnovit data</span></span>
         </button>
       </div>
@@ -283,20 +282,49 @@
         </a>
         <button type="button" class="m-item" onclick="setAdminLayout('classic')">
           <span class="m-item-main"><span class="m-item-title">🖥 Přepnout na starý vzhled</span>
-            <span class="m-item-sub">Původní admin s tabulkou. Zpět jde tlačítkem „📱 Nový vzhled“ nahoře.</span></span>
+            <span class="m-item-sub">Původní admin. Zpět jde tlačítkem „✨ Nový vzhled“ nahoře.</span></span>
         </button>
         <button type="button" class="m-item" onclick="logout()">
           <span class="m-item-main"><span class="m-item-title">⎋ Odhlásit se</span></span>
         </button>
       </div>
-      <div class="m-layout-note">Nový mobilní vzhled · všechny funkce jsou stejné jako ve starém</div>
-    `);
+      <div class="m-layout-note">Nový vzhled · všechny funkce jsou stejné jako ve starém</div>`;
+  }
+
+  function renderMoreSheet() {
+    openSheet(`
+      <div class="m-sheet-head">
+        <div class="m-sheet-title">Více</div>
+        <button type="button" class="m-close" aria-label="Zavřít" onclick="mCloseSheet()">✕</button>
+      </div>
+      ${menuHTML(false)}`);
+  }
+
+  // Boční panel na PC
+  function renderSide() {
+    const el = document.getElementById("m-side");
+    if (!el || !isNew()) return;
+    const count = id => { const t = badgeText(id); return t ? `<span class="m-count">${esc(t)}</span>` : ""; };
+    const nav = [
+      ["orders", ICON.orders, "Objednávky", ""],
+      ["rounds", ICON.rounds, "Historie kol", ""],
+      ["products", ICON.products, "Produkty", ""],
+      ["blocked", ICON.blocked, "Blokované IP", count("blocked-badge")],
+      ["trash", ICON.trash, "Koš", count("trash-badge")],
+    ].filter(([tab]) => tab !== "rounds" || roundsEnabled)
+     .map(([tab, icon, label, extra]) =>
+       `<button type="button" class="${currentTab === tab ? "active" : ""}" onclick="mGoTab('${tab}')">${icon}<span>${label}</span>${extra}</button>`).join("");
+    el.innerHTML = `
+      <div class="m-side-nav">${nav}</div>
+      <button type="button" class="m-btn primary m-side-print" onclick="mPrint()">${ICON.print.replace("<svg ", '<svg width="18" height="18" ')} Vytisknout</button>
+      ${menuHTML(true)}`;
   }
 
   window.mToggle = async function (what) {
     if (what === "orders") await toggleOrders();
     else await togglePhoneRequired();
     renderPills();
+    renderSide();
     if (sheetMode === "more") renderMoreSheet();
   };
 
@@ -318,6 +346,7 @@
     if (more) more.classList.toggle("active", currentTab === "blocked" || currentTab === "trash");
     const roundsBtn = document.querySelector('#m-nav [data-nav="rounds"]');
     if (roundsBtn) roundsBtn.style.visibility = roundsEnabled ? "" : "hidden";
+    renderSide();
   }
 
   // ── Vložení prvků do stránky ──
@@ -327,11 +356,17 @@
     const refresh = document.createElement("button");
     refresh.type = "button"; refresh.className = "m-header-btn m-only"; refresh.setAttribute("aria-label", "Obnovit");
     refresh.innerHTML = ICON.refresh; refresh.onclick = () => refreshCurrentTab();
-    header.appendChild(refresh);
+    const news = document.createElement("button");
+    news.type = "button"; news.className = "m-header-btn m-news-btn m-only";
+    news.textContent = "🆕 Novinky"; news.onclick = () => openWhatsNewModal();
+    const right = document.createElement("div");
+    right.className = "m-header-right m-only";
+    right.append(news, refresh);
+    header.appendChild(right);
 
     const sw = document.createElement("button");
     sw.type = "button"; sw.id = "m-switch-new"; sw.className = "btn-outline";
-    sw.textContent = "📱 Nový vzhled"; sw.onclick = () => setAdminLayout("new");
+    sw.textContent = "✨ Nový vzhled"; sw.onclick = () => setAdminLayout("new");
     document.querySelector(".admin-actions").prepend(sw);
 
     // Štítky + kartičky v záložce Objednávky
@@ -358,6 +393,11 @@
       <button type="button" onclick="mPrint()">${ICON.print}Tisk</button>
       <button type="button" data-nav="more" onclick="mOpenMore()">${ICON.more}Více</button>`;
     document.getElementById("admin-content").appendChild(nav);
+
+    // Boční panel (PC)
+    const side = document.createElement("aside");
+    side.id = "m-side"; side.className = "m-side m-only"; side.setAttribute("aria-label", "Menu");
+    document.getElementById("admin-content").appendChild(side);
 
     // Spodní panel
     const ov = document.createElement("div");
@@ -390,6 +430,14 @@
     after("updateOrdersToggleBtn", renderPills);
     after("updateAnnounceBtn", renderPills);
     after("loadRounds", syncNav);
+    after("enterAdmin", () => { document.body.classList.add("adm-in"); renderSide(); });
+    after("updatePhoneToggleBtn", renderSide);
+    after("updateOrdersToggleBtn", renderSide);
+    after("updateAnnounceBtn", renderSide);
+    after("updateBlockedBadge", renderSide);
+    after("updateTrashBadge", renderSide);
+    after("loadGroups", renderSide);
+    after("loadStatuses", renderSide);
     if (narrowMQ.addEventListener) narrowMQ.addEventListener("change", applyLayout);
     else narrowMQ.addListener(applyLayout);
     applyLayout();
