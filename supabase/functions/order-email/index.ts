@@ -82,6 +82,17 @@ function emailHTML(o: Record<string, any>, link: string, updated = false, change
       </td>
     </tr>`).join("");
 
+  // Datum a čas odeslání — každý e-mail je tak jiný a Gmail ve vlákně neschová jeho konec pod „•••“
+  const stamp = new Date().toLocaleString("cs-CZ", {
+    timeZone: "Europe/Prague", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+  const button = `
+    <p style="margin:18px 0">
+      <a href="${esc(link)}" style="background:#3f7856;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;display:inline-block">
+        Zobrazit objednávku
+      </a>
+    </p>`;
+
   return `
   <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#222">
     ${updated
@@ -90,6 +101,7 @@ function emailHTML(o: Record<string, any>, link: string, updated = false, change
       : `<h2 style="color:#3f7856;margin-bottom:4px">Děkujeme za objednávku!</h2>
     <p style="margin-top:0;color:#555">Objednávka č. <strong>${esc(o.order_number)}</strong> byla přijata.</p>`}
     ${changesBlock}
+    ${button}
 
     <table style="width:100%;border-collapse:collapse;margin:16px 0">
       ${rows}
@@ -104,12 +116,7 @@ function emailHTML(o: Record<string, any>, link: string, updated = false, change
       ${o.note ? `Poznámka: ${esc(o.note)}` : ""}
     </p>
 
-    <p style="text-align:center;margin:28px 0">
-      <a href="${esc(link)}" style="background:#3f7856;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;display:inline-block">
-        Zobrazit objednávku
-      </a>
-    </p>
-    <p style="color:#999;font-size:12px;text-align:center">Saláty od Kašši</p>
+    <p style="color:#999;font-size:12px;text-align:center;margin-top:24px">Saláty od Kašši · ${updated ? "upraveno" : "odesláno"} ${esc(stamp)}</p>
   </div>`;
 }
 
