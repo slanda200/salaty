@@ -447,6 +447,11 @@
     <h3>🆕 Novinky v adminu</h3>
     <!-- Nové novinky přidávej NAHORU (pod nadpis s datem) a zvyš WHATSNEW_VERSION ve skriptu. -->
     <div class="wn-list">
+      <div class="wn-date">11. 12. 2026</div>
+      <ul class="wn-items">
+        <li><strong>🔄 Nabídka v úpravě objednávky je vždy aktuální</strong> — když v Produktech přidáš produkt nebo změníš cenu či název, hned ho uvidíš i v úpravě objednávky, bez obnovování stránky.</li>
+        <li><strong>✏️ Přejmenování se propíše všude</strong> — když v Produktech přejmenuješ produkt nebo jeho variantu (např. „1 kg“ → „1000 g“), nový název se propíše do všech objednávek, do tisku i do úpravy objednávky.</li>
+      </ul>
       <div class="wn-date">2. 12. 2026</div>
       <ul class="wn-items">
         <li><strong>🆕 Tlačítko Novinky</strong> — tyto novinky si kdykoli otevřeš tlačítkem „🆕 Novinky“ nahoře. U každé je datum, kdy přibyla.</li>
@@ -885,7 +890,7 @@ function enterAdmin() {
 
 // ── WHAT'S NEW ──────────────────────────────────────────
 // Zvyš toto číslo při každé nové sadě novinek — modal se pak ukáže znovu všem adminům.
-const WHATSNEW_VERSION = "14";
+const WHATSNEW_VERSION = "15";
 
 function maybeShowWhatsNew() {
   const seen = localStorage.getItem("admin_whatsnew_seen");
@@ -2219,6 +2224,7 @@ function openEditModal(id) {
 function addVariantRow(label = "", price = "") {
   const row = document.createElement("div");
   row.className = "variant-row";
+  row.dataset.orig = label;   // původní název varianty — podle něj poznáme přejmenování
   row.innerHTML = `
     <input type="text" placeholder="Label (např. 1 kg)" value="${label}" class="vr-label" required />
     <input type="number" placeholder="Cena Kč" value="${price}" class="vr-price" min="0" required />
@@ -2239,10 +2245,17 @@ async function saveProduct(e) {
   const btn = document.getElementById("prod-save-btn");
   btn.disabled = true; btn.textContent = "Ukládám…";
   const id = document.getElementById("pf-id").value;
-  const variants = [...document.querySelectorAll("#pf-variants .variant-row")].map(row => ({
+  const rows = [...document.querySelectorAll("#pf-variants .variant-row")];
+  const variants = rows.map(row => ({
     label: row.querySelector(".vr-label").value.trim(),
     price: parseInt(row.querySelector(".vr-price").value) || 0,
   }));
+  // Přejmenované varianty: původní název → nový
+  const renames = {};
+  rows.forEach((row, i) => {
+    const orig = row.dataset.orig || "";
+    if (orig && orig !== variants[i].label) renames[orig] = variants[i].label;
+  });
   const payload = {
     name: document.getElementById("pf-name").value.trim(),
     category: document.getElementById("pf-category").value,
@@ -2258,11 +2271,15 @@ async function saveProduct(e) {
     if (error) { btn.disabled = false; btn.textContent = "Uložit"; alert("Chyba při ukládání: " + error.message); return; }
     const idx = allProducts.findIndex(x => x.id === id);
     if (idx !== -1) allProducts[idx] = { ...allProducts[idx], ...payload };
-    // Změněná cena se propíše i do objednávek v aktuálním kole (rozdíl si pak vyřeší admin)
-    const changedOrders = await syncActiveRoundPrices(id, oldName, payload.variants);
+    // Nový název produktu / varianty se propíše do všech objednávek,
+    // změněná cena do objednávek v aktuálním kole (rozdíl si pak vyřeší admin)
+    const { priced, renamed } = await syncOrdersWithProduct(id, oldName, payload.name, payload.variants, renames);
     btn.disabled = false; btn.textContent = "Uložit";
-    if (changedOrders) {
-      alert(`Nová cena se propsala i do ${objCountGen(changedOrders)} v aktuálním kole.\n\nPokud už někdo zaplatil starou cenu, rozdíl je potřeba dorovnat.`);
+    if (priced || renamed) {
+      const msg = [];
+      if (renamed) msg.push(`Nový název se propsal do ${objCountGen(renamed)}.`);
+      if (priced) msg.push(`Nová cena se propsala i do ${objCountGen(priced)} v aktuálním kole.\n\nPokud už někdo zaplatil starou cenu, rozdíl je potřeba dorovnat.`);
+      alert(msg.join("\n\n"));
       loadOrders();
     }
   } else {
@@ -2278,36 +2295,51 @@ async function saveProduct(e) {
   closeEditModal();
 }
 
-// Projde objednávky aktuálního kola a u daného produktu nastaví aktuální cenu varianty.
-// Celkovou cenu objednávky upraví o rozdíl (doprava se nemění). Vrací počet upravených objednávek.
-async function syncActiveRoundPrices(productId, oldName, variants) {
-  if (!roundsEnabled || !currentRoundId) return 0;
+// Projde objednávky a u daného produktu:
+//  • ve VŠECH objednávkách přepíše název produktu a přejmenované varianty (renames = { starý: nový }),
+//  • v objednávkách AKTUÁLNÍHO kola nastaví aktuální cenu varianty a celkovou cenu upraví o rozdíl (doprava se nemění).
+// Vrací { priced: počet objednávek se změněnou cenou, renamed: počet objednávek s přejmenovanou položkou }.
+async function syncOrdersWithProduct(productId, oldName, newName, variants, renames = {}) {
   const list = Array.isArray(variants) ? variants : [];
-  const { data, error } = await db.from("orders").select("id,items,total_price").eq("round_id", currentRoundId);
-  if (error || !data) return 0;
-  let count = 0;
+  const { data, error } = await db.from("orders").select("id,items,total_price,round_id");
+  if (error || !data) return { priced: 0, renamed: 0 };
+  const syncPrices = roundsEnabled && currentRoundId;
+  let priced = 0, renamed = 0;
   for (const o of data) {
-    let diff = 0;
+    let diff = 0, nameChanged = false;
     const items = (Array.isArray(o.items) ? o.items : []).map(it => {
       // starší objednávky nemusí mít productId → poznáme je podle názvu
       const same = it.productId ? it.productId === productId : (oldName && it.name === oldName);
       if (!same) return it;
-      let price;
-      if (list.length) {
-        const v = list.find(v => v.label === (it.variant || ""));
-        if (!v) return it;                 // varianta už neexistuje → necháme původní cenu
-        price = Number(v.price) || 0;
-      } else price = 0;
-      const old = Number(it.price) || 0;
-      if (price === old) return it;
-      diff += (price - old) * (Number(it.qty) || 0);
-      return { ...it, price };
+      let next = it;
+      const oldVariant = it.variant || "";
+      const variant = Object.prototype.hasOwnProperty.call(renames, oldVariant) ? renames[oldVariant] : oldVariant;
+      if ((newName && it.name !== newName) || variant !== oldVariant) {
+        next = { ...next, name: newName || it.name, variant };
+        nameChanged = true;
+      }
+      if (syncPrices && o.round_id === currentRoundId) {
+        let price;
+        if (list.length) {
+          const v = list.find(v => v.label === variant);
+          if (!v) return next;               // varianta už neexistuje → necháme původní cenu
+          price = Number(v.price) || 0;
+        } else price = 0;
+        const old = Number(it.price) || 0;
+        if (price !== old) {
+          diff += (price - old) * (Number(it.qty) || 0);
+          next = { ...next, price };
+        }
+      }
+      return next;
     });
-    if (!diff && !items.some((it, i) => it !== o.items[i])) continue;
+    if (!diff && !nameChanged) continue;
     const { error: upErr } = await db.from("orders").update({ items, total_price: (o.total_price || 0) + diff }).eq("id", o.id);
-    if (!upErr) count++;
+    if (upErr) continue;
+    if (diff) priced++;
+    if (nameChanged) renamed++;
   }
-  return count;
+  return { priced, renamed };
 }
 
 // ── COLUMN VISIBILITY ─────────────────────────────────
@@ -2390,7 +2422,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <div id="print-area"></div>
 
 <!-- Nový mobilní vzhled (jen vzhled, funkce jsou výše). Starý vzhled jde přepnout v menu Více. -->
-<script src="admin-mobile.js?v=8"></script>
+<script src="admin-mobile.js?v=9"></script>
 
 </body>
 </html>

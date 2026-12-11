@@ -327,8 +327,8 @@
   let edit = null;          // { orderId, lines: [...], origTotal, openPick: productId|null }
   let shopProducts = null;  // aktivní produkty z nabídky
 
+  // Načítá se znovu při každém otevření úpravy — změny v Produktech jsou tak hned vidět (bez F5)
   async function loadShopProducts() {
-    if (shopProducts) return shopProducts;
     const { data, error } = await db.from("products").select("*").eq("active", true).order("name");
     if (error) { alert("Nepodařilo se načíst produkty: " + error.message); return null; }
     shopProducts = data || [];
@@ -345,7 +345,10 @@
       orderId: id,
       origTotal: o.total_price || 0,
       openPick: null,
-      lines: itemsOf(o).map(it => ({ ...it, qty: Number(it.qty) || 0, price: Number(it.price) || 0 })),
+      lines: itemsOf(o).map(it => {
+        const p = it.productId ? productOf(it.productId) : null;   // aktuální název produktu z nabídky
+        return { ...it, name: p ? p.name : it.name, qty: Number(it.qty) || 0, price: Number(it.price) || 0 };
+      }),
     };
     edit.origLines = edit.lines.map(l => ({ ...l }));   // pro přehled změn v e-mailu
     sheetMode = "edit";
@@ -367,8 +370,11 @@
     const lines = edit.lines.map((l, i) => {
       const p = l.productId ? productOf(l.productId) : null;
       const vars = variantsOf(p);
-      const variantCtl = vars.length > 1
-        ? `<select class="m-edit-variant" onchange="mEditVariant(${i}, this.value)">${vars.map(v =>
+      // varianta, která už v nabídce není, zůstane vybraná jako „původní“ (ať select neukazuje jinou)
+      const known = vars.some(v => v.label === (l.variant || ""));
+      const variantCtl = vars.length > 1 || (vars.length && !known)
+        ? `<select class="m-edit-variant" onchange="mEditVariant(${i}, this.value)">${known ? "" :
+            `<option value="" selected disabled>${esc(l.variant || "—")} — ${esc(l.price)} Kč (původní)</option>`}${vars.map(v =>
             `<option value="${esc(v.label)}" ${v.label === l.variant ? "selected" : ""}>${esc(v.label)} — ${esc(v.price)} Kč</option>`).join("")}</select>`
         : (l.variant ? `<small>${esc(l.variant)}</small>` : "");
       return `
